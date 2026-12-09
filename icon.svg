@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#0b0b0c"/>
+<path d="M256 92l132 44v108c0 88-56 146-132 176-76-30-132-88-132-176V136z" fill="#0f2a4a" stroke="#e9c75a" stroke-width="14" stroke-linejoin="round"/>
+<text x="256" y="262" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="104" fill="#e9c75a">HW</text>
+<text x="256" y="322" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="44" fill="#ffffff">U15</text>
+</svg>

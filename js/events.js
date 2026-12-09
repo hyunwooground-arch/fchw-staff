@@ -1,0 +1,251 @@
+'use strict';
+/* ───────── 월간일정 · 경기 · 결과 · 엔트리 · 불참 ───────── */
+const init = o => { if (!S._i) { Object.assign(S, typeof o === 'function' ? o() : o); S._i = 1; } };
+const entryOf = eid => T('엔트리').find(x => x.일정id === eid);
+const tourMarks = d => T('참가대회').flatMap(t => [t.팀참가신청일 === d ? `팀 참가신청 · ${t.대회명}` : '', t.마감일 === d ? `선수등록·서류 마감 · ${t.대회명}` : '']).filter(Boolean);
+
+R.cal = r => {
+  init({ m: (r.q.d || today()).slice(0, 7), d: r.q.d || today() });
+  const td = today(), first = S.m + '-01', start = addDays(first, -dow(first)), evs = events();
+  const cells = [...Array(42)].map((_, i) => addDays(start, i));
+  const rows = cells[35].slice(0, 7) === S.m ? cells : cells.slice(0, 35);
+  const d = S.d, list = evs.filter(e => onDate(e, d)).sort((a, b) => (a.킥오프 || '99').localeCompare(b.킥오프 || '99')), abs = absOn(d), marks = tourMarks(d);
+  const train = dayItems(d).filter(x => !x.id && x.kind !== '휴식');
+  return bar('월간일정', '#/', '홈', `<a class="lnk" data-a="calToday">오늘</a>`) + `<div class="pg">
+    <div class="card"><div class="sb" style="align-items:center"><button class="b xsm" data-a="calNav" data-n="-1" style="width:44px;height:40px;font-size:20px">‹</button><span class="big">${S.m.slice(0, 4)}년 ${+S.m.slice(5)}월</span><button class="b xsm" data-a="calNav" data-n="1" style="width:44px;height:40px;font-size:20px">›</button></div>
+      <div class="cal">${[...DOW].map((w, i) => `<span class="dw" style="${i === 0 ? 'color:var(--red)' : i === 6 ? 'color:#2d6fd6' : ''}">${w}</span>`).join('')}
+      ${rows.map(c => { const es = evs.filter(e => onDate(e, c)), n = absOn(c).length, cup = es.some(e => e.유형 === '대회기간'), tm = tourMarks(c).length;
+        return `<button class="cell ${c.slice(0, 7) !== S.m ? 'off' : ''} ${c === td ? 'today' : ''} ${c === d ? 'sel' : ''}" data-a="calSel" data-d="${c}" style="color:${dow(c) === 0 ? 'var(--red)' : dow(c) === 6 ? '#2d6fd6' : 'var(--ink)'}">${+c.slice(8)}${n ? `<span class="ab">${n}</span>` : ''}<span class="dots">${es.filter(e => e.유형 !== '대회기간').slice(0, 4).map(e => `<i style="background:${KCOL[kindKey(e)]}"></i>`).join('')}${tm ? '<i style="background:var(--bk);border-radius:1px"></i>' : ''}</span>${cup ? '<span class="cup"></span>' : ''}</button>`; }).join('')}</div>
+      <div class="row" style="flex-wrap:wrap;gap:4px 10px">${Object.keys(KCOL).map(k => `<span class="xs row" style="gap:3px"><i style="width:7px;height:7px;border-radius:4px;background:${KCOL[k]};display:inline-block"></i>${k}</span>`).join('')}<span class="xs">▬ 대회 기간 · ■ 신청/마감 · <b class="red">빨간 숫자</b> = 불참 인원</span></div></div>
+    <div class="g2"><a class="b on" href="#/event-new?d=${d}">＋ ${md(d)} 경기 추가</a><a class="b" href="#/absence?d=${d}">${md(d)} 불참 올리기</a></div>
+    <a class="b sm" href="#/event-new?d=${d}&t=etc" style="font-size:13px">그 외 추가 (스태프 일정 · 훈련 변동 · 대회 기간)</a>
+    <div class="sb"><span class="big">${mdw(d)}${d === td ? ' · 오늘' : ''}</span><span class="s">일정 ${list.length}개 · 불참 ${abs.length}명</span></div>
+    ${marks.map(m => `<div class="note"><b>${esc(m)}</b></div>`).join('')}
+    ${list.map(e => evCard(e, d)).join('')}
+    ${train.map(t => `<div class="li"><span class="nw" style="font-weight:900">${esc(t.main.split(' ')[0])}</span><div class="f1 col" style="gap:0"><span class="tag" style="background:#f2f3f6;color:var(--mut);align-self:flex-start">훈련</span><b>정규 훈련</b><span class="s">현우스타디움 · ${esc(t.kind === '훈련' ? '전 학년' : t.kind)}</span></div></div>`).join('')}
+    ${!list.length && !train.length ? '<div class="empty">일정이 없어요 (휴식)</div>' : ''}
+    ${abs.length ? `<div class="card" style="background:var(--redbg);border-color:#f0c9c4"><div class="sb"><span class="h red">불참 ${abs.length}명</span><span class="xs">스태프만 보여요</span></div>${abs.map(a => `<a href="#/player/${a.선수id}">${absLine(a, d)}</a>`).join('')}</div>` : ''}
+  </div>`;
+};
+const evCard = (e, d) => { const k = kindKey(e); return `<a class="li" href="#/event/${e.id}" style="border-left:5px solid ${KCOL[k]}"><div class="f1 col" style="gap:1px">
+  <span class="s">${e.킥오프 ? esc(e.킥오프) + (isMatch(e) ? ' 킥오프' : '') : ''}${e.집합 ? ' · 집합 ' + esc(e.집합) : ''}${e.종료일 ? `${mdw(e.날짜)} ~ ${mdw(e.종료일)}` : ''}</span>
+  <span class="row" style="gap:5px"><span class="tag" style="background:${KBG[k]};color:${KCOL[k]}">${esc(isMatch(e) ? e.종류 : e.유형)}</span>${hasResult(e) ? `<span class="tag" style="background:var(--bk);color:var(--gold)">${e.우리점수} : ${e.상대점수}</span>` : ''}</span>
+  <b style="font-size:15px">${esc(isMatch(e) ? 'vs ' + (e.상대 || '미정') : evTitle(e))}</b>
+  <span class="s">${esc([e.경기장, gl(e.학년)].filter(Boolean).join(' · '))}</span></div>
+  ${isMatch(e) && e.공문상태 && e.공문상태 !== '불필요' ? `<span class="tag" style="background:${e.공문상태 === '완료' ? 'var(--grnbg)' : 'var(--ambbg)'};color:${e.공문상태 === '완료' ? 'var(--grn)' : 'var(--amb)'}">공문 ${e.공문상태 === '완료' ? '✓ ' + esc((e.공문번호 || '').replace(/^\d{4}-/, '')) : '미처리'}</span>` : ''}</a>`; };
+A.calNav = d => { S.m = addMonth(S.m, +d.n); render(); };
+A.calSel = d => { S.d = d.d; if (d.d.slice(0, 7) !== S.m) S.m = d.d.slice(0, 7); render(); };
+A.calToday = () => { S.d = today(); S.m = S.d.slice(0, 7); render(); };
+
+/* ── 경기 상세 ── */
+R.event = r => {
+  const e = byId('일정', r.a[0]); if (!e) return bar('일정', '#/cal', '일정') + '<div class="empty">지워진 일정이에요</div>';
+  const k = kindKey(e), back = `#/cal?d=${e.날짜}`, abs = absOn(e.날짜), en = entryOf(e.id), done = hasResult(e), vids = T('영상').filter(v => v.일정id === e.id);
+  const map = e.주소 || e.경기장 ? `<a class="li" href="https://map.naver.com/p/search/${encodeURIComponent(e.주소 || e.경기장)}" target="_blank" rel="noopener"><div class="f1 col" style="gap:0"><b>${esc(e.경기장 || '장소')}</b><span class="s">${esc(e.주소)}</span></div><span class="b xsm">지도</span></a>` : '';
+  const edit = `<a class="lnk" href="#/event-edit/${e.id}">수정</a>`;
+  if (!isMatch(e)) return bar(e.유형, back, '일정', edit) + `<div class="pg">
+    <div class="card"><span class="tag" style="background:${KBG[k]};color:${KCOL[k]};align-self:flex-start">${esc(e.유형)}</span><span style="font-size:19px;font-weight:900">${esc(evTitle(e))}</span>
+      <span>${mdw(e.날짜)}${e.종료일 ? ' ~ ' + mdw(e.종료일) : ''}${e.킥오프 ? ' · ' + esc(e.킥오프) : ''}</span>${e.학년 ? `<span class="s">${gl(e.학년)}</span>` : ''}${e.대회명 && e.대회명 !== evTitle(e) ? `<span class="s">${esc(e.대회명)}</span>` : ''}</div>
+    ${map}${e.비고 ? `<div class="card"><span class="q">비고</span><span>${esc(e.비고)}</span></div>` : ''}
+    <button class="b dan" data-a="evCancel" data-id="${e.id}">이 일정 지우기</button></div>`;
+  const res = done ? (+e.우리점수 > +e.상대점수 ? ['승리', 'var(--grn)'] : +e.우리점수 < +e.상대점수 ? ['패배', 'var(--red)'] : ['무승부', 'var(--mut)']) : null;
+  const scorers = J(e.득점자).map(s => pName(s.id) + (s.n > 1 ? ` ×${s.n}` : '')).join(' · ');
+  const head = done ? `<div class="card" style="align-items:center"><div class="row"><span class="tag" style="background:${KBG[k]};color:${KCOL[k]}">${esc(e.종류)}</span><span class="s">${gl(e.학년)} · ${mdw(e.날짜)} ${esc(e.킥오프)}</span></div>
+      <div class="row" style="gap:16px;width:100%;justify-content:center"><b class="f1" style="text-align:right;font-size:16px">FC현우</b><span class="score">${e.우리점수}</span><span class="score mut">:</span><span class="score">${e.상대점수}</span><b class="f1" style="font-size:16px">${esc(e.상대)}</b></div>
+      <span class="pill" style="background:${res[1]};font-size:13px;padding:4px 12px">${res[0]}</span>${scorers ? `<span class="s">득점 ${esc(scorers)}</span>` : ''}</div>`
+    : `<div class="card"><div class="row"><span class="tag" style="background:${KBG[k]};color:${KCOL[k]}">${esc(e.종류)}</span><span class="s">${gl(e.학년)}</span><span class="tag" style="background:var(--ambbg);color:var(--amb)">${ddayLabel(e.날짜)}</span></div>
+      <span style="font-size:20px;font-weight:900">FC현우 vs ${esc(e.상대 || '미정')}</span><span>${+e.날짜.slice(5, 7)}월 ${+e.날짜.slice(8)}일 (${DOW[dow(e.날짜)]})${e.대회명 ? ' · ' + esc(e.대회명) : ''}${e.라운드 ? ' ' + esc(e.라운드) : ''}</span>
+      <div class="g2"><div class="stat"><span class="xs">킥오프</span><b>${esc(e.킥오프 || '-')}</b></div><div class="stat"><span class="xs">집합${e.집합장소 ? ' · ' + esc(e.집합장소) : ''}</span><b>${esc(e.집합 || '-')}</b></div></div></div>`;
+  const vidBox = vids.length ? `<div class="card"><div class="sb"><span class="h">경기 영상 ${vids.length}개</span><span class="xs">${esc(vids[0].작성자)} 올림</span></div><div class="row" style="flex-wrap:wrap">${vids.map(v => `<a class="b sm gold" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${esc(v.구분)}</a>`).join('')}</div></div>` : '';
+  const off = isOfficial(e), go = en ? J(en.데려갈선수) : [], st = en ? J(en.선발).filter(Boolean) : [], sb = en ? J(en.후보) : [];
+  const gk = st.map(id => byId('선수', id)).find(p => p && p.포지션 === 'GK');
+  const entryBox = `<a class="card" href="#/entry/${e.id}"><div class="sb"><span class="h">${done ? '출전 명단' : off ? '엔트리' : '데려갈 선수'}</span><span class="s navy" style="font-weight:900">${en ? (done ? '보기' : '고치기') : '짜기'} ›</span></div>
+    ${en ? (off ? `<div class="g3"><div class="stat"><span class="xs">포메이션</span><b style="font-size:15px">${esc(en.포메이션)}</b></div><div class="stat"><span class="xs">선발 / 후보</span><b style="font-size:15px">${st.length} / ${sb.length}</b></div><div class="stat"><span class="xs">합계</span><b style="font-size:15px">${st.length + sb.length}명</b></div></div>` : `<div class="stat"><span class="xs">데려갈 선수</span><b>${go.length}명</b></div>`) + `<span class="xs">${gk ? 'GK ' + esc(gk.이름) + ' · ' : ''}수정 ${esc(en.수정자)} ${esc(en.수정시각.slice(5))}</span>` : `<span class="s">아직 ${off ? '엔트리를' : '명단을'} 안 짰어요</span>`}</a>`;
+  const gm = e.공문상태 === '불필요' ? `<div class="li"><span class="s f1">공문 불필요</span><button class="b xsm" data-a="sheet" data-s="gm">바꾸기</button></div>`
+    : `<div class="li" style="${e.공문상태 === '완료' ? 'background:var(--grnbg);border-color:#cfe6d9' : 'background:var(--ambbg);border-color:var(--gold)'}"><b class="${e.공문상태 === '완료' ? 'grn' : 'amb'}" style="font-size:18px">${e.공문상태 === '완료' ? '✓' : '!'}</b><div class="f1 col" style="gap:0"><b>공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</b><span class="s">밴드 업로드 ${e.밴드업로드 === 'Y' ? '완료' : '전'}</span></div><button class="b xsm" data-a="sheet" data-s="gm">바꾸기</button></div>`;
+  const absBox = abs.length ? `<div class="card" style="background:var(--redbg);border-color:#f0c9c4"><div class="sb"><span class="h red">이 날 불참 ${abs.length}명</span><span class="xs">스태프만 보여요</span></div>${abs.map(a => absLine(a, e.날짜)).join('')}</div>` : '';
+  const memo = e.비고 ? `<div class="card"><span class="q">비고</span><span>${esc(e.비고)}</span></div>` : '';
+  return bar('경기 상세', back, '일정', edit) + `<div class="pg">${head}${done ? vidBox + map + entryBox + gm + memo
+    + `<a class="b pri" href="#/result/${e.id}">결과 · 득점자 · 영상 수정</a>`
+    : map + gm + entryBox + absBox + memo + vidBox + `<a class="b pri" href="#/result/${e.id}">결과 입력 (점수 · 득점자 · 경기 영상)</a><button class="b dan" data-a="evCancel" data-id="${e.id}">이 경기 취소하기</button>`}</div>`;
+};
+SH.gm = r => { const e = byId('일정', r.a[0]); return `<div class="sb"><span class="big">공문 상태</span><button class="b xsm" data-a="closeSheet">닫기 ✕</button></div>
+  <div class="g3">${['미처리', '완료', '불필요'].map(v => `<button class="b ${e.공문상태 === v ? 'on' : ''}" data-a="gmSet" data-v="${v}">${v}</button>`).join('')}</div>
+  <label class="col"><span class="q">공문 번호</span><input class="in" id="gmno" value="${esc(e.공문번호)}" placeholder="예) 2026-062"></label>
+  <button class="b ${e.밴드업로드 === 'Y' ? 'on' : ''}" data-a="gmBand">밴드 업로드 ${e.밴드업로드 === 'Y' ? '완료 ✓' : '전 (누르면 완료)'}</button>
+  <button class="b pri" data-a="gmSet" data-v="${esc(e.공문상태)}">저장</button><span class="hint">매일 저녁 예약 작업이 이 상태를 보고 공문을 만들어요</span>`; };
+A.gmSet = d => { const e = byId('일정', parse().a[0]); save('일정', { ...e, 공문상태: d.v, 공문번호: $('#gmno').value.trim() }); S.sheet = null; render(); };
+A.gmBand = () => { const e = byId('일정', parse().a[0]); save('일정', { ...e, 밴드업로드: e.밴드업로드 === 'Y' ? '' : 'Y', 공문번호: $('#gmno').value.trim() }); render(); };
+A.evCancel = d => { const e = byId('일정', d.id); if (!confirm(`${mdw(e.날짜)} ${evTitle(e)} — 취소(삭제)할까요?`)) return; save('일정', { ...e, 취소: 'Y' }); toast('취소했어요'); rep(`#/cal?d=${e.날짜}`); };
+
+/* ── 경기 추가 / 수정 ── */
+const VENUE_PRESET = k => k === '연습경기' ? ['현우스타디움'] : ['송도LNG축구장 주경기장', '송도LNG축구장 보조구장'];
+function eventForm(r, e) {
+  init(() => e ? { type: e.유형, kind: e.종류, opp: e.상대, date: e.날짜, end: e.종료일, ko: e.킥오프, meet: e.집합, meetManual: true, meetAt: e.집합장소, venue: e.경기장, addr: e.주소, gr: e.학년, gm: e.공문상태 === '불필요' ? 'N' : 'Y', memo: e.비고, tour: e.대회명, round: e.라운드 }
+    : { type: r.q.t === 'etc' ? '스태프일정' : '경기', kind: r.q.t === 'etc' ? '' : '연습경기', opp: '', date: r.q.d || today(), end: '', ko: r.q.t === 'etc' ? '' : '17:00', meet: '', meetAt: '', venue: '', addr: '', gr: '', gm: 'Y', memo: '', tour: '', round: '' });
+  const m = S.type === '경기', td = today(), meet = S.meetManual ? S.meet : minusMin(S.ko, 70), grs = (S.gr || '').split(',').filter(Boolean);
+  const wk = !isWeekend(S.date || td), tours = [...new Set(T('참가대회').map(t => t.대회명).concat(events().map(x => x.대회명)).filter(Boolean))];
+  const body = m ? `
+    <div class="col"><span class="q">① 어떤 경기예요?</span><div class="g2">${['저학년리그', '고학년리그', '연습경기', '대회'].map(k => `<button class="b ${S.kind === k ? 'pick' : ''}" data-a="set" data-k="kind" data-v="${k}">${k}</button>`).join('')}</div>
+      ${S.kind === '대회' ? `<input class="in" data-m="tour" list="tours" value="${esc(S.tour)}" placeholder="대회 이름"><datalist id="tours">${tours.map(t => `<option value="${esc(t)}">`).join('')}</datalist><input class="in" data-m="round" value="${esc(S.round)}" placeholder="라운드 (예: 16강, 조별 1차전)">` : ''}</div>
+    <label class="col"><span class="q">② 상대팀</span>${inp('opp', '상대팀 이름 적기')}</label>
+    <div class="col"><span class="q">③ 날짜</span><div class="g3">${btn('오늘 ' + md(td), 'date', td, S.date)}${btn('내일 ' + md(addDays(td, 1)), 'date', addDays(td, 1), S.date)}<span class="b ${![td, addDays(td, 1)].includes(S.date) ? 'on' : ''}" style="padding:0;overflow:hidden;position:relative">${![td, addDays(td, 1)].includes(S.date) ? mdw(S.date) : '날짜 고르기'}<input type="date" data-m="date" data-c="rerender" value="${esc(S.date)}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></span></div></div>
+    <div class="col"><span class="q">④ 킥오프 시간</span><div class="row"><input class="in f1" type="time" data-m="ko" data-c="rerender" value="${esc(S.ko)}" style="height:54px;font-size:22px;font-weight:900">
+      </div><div class="li" style="padding:8px 12px"><span class="f1">집합 <b>${esc(meet || '-')}</b> <span class="s">${S.meetManual ? '(직접 입력)' : '(킥오프 1시간 10분 전, 자동)'}</span></span>${S.meetManual ? `<input class="in" type="time" data-m="meet" data-c="rerender" value="${esc(S.meet)}" style="width:120px;height:38px"><button class="b xsm" data-a="set" data-k="meetManual" data-v="">자동</button>` : `<button class="b xsm" data-a="meetManual">바꾸기</button>`}</div>
+      ${inp('meetAt', '집합 장소 (비우면 경기장 · 예: 현우스타디움)')}</div>
+    <div class="col"><span class="q">⑤ 경기장</span><div class="g2">${VENUE_PRESET(S.kind).map(v => `<button class="b ${S.venue === v ? 'pick' : ''}" data-a="venuePick" data-v="${esc(v)}">${esc(v.replace('축구장', ''))}</button>`).join('')}</div>
+      <select class="in" data-c="venueSel"><option value="">주소록에서 고르기 (${T('경기장').length}곳)</option>${T('경기장').map(v => `<option ${S.venue === v.이름 ? 'selected' : ''}>${esc(v.이름)}</option>`).join('')}</select>
+      ${inp('venue', '다른 곳이면 여기에 적기')}${inp('addr', '주소 (공문·지도에 쓰여요)')}</div>`
+    : `<div class="col"><span class="q">① 어떤 일정이에요?</span><div class="g3">${['스태프일정', '훈련변동', '대회기간'].map(k => `<button class="b ${S.type === k ? 'pick' : ''}" data-a="set" data-k="type" data-v="${k}" style="font-size:13px">${k.replace('일정', ' 일정').replace('변동', ' 변동').replace('기간', ' 기간')}</button>`).join('')}</div>
+      <span class="hint">${S.type === '스태프일정' ? '코치진만 보는 일정 (회의·행정·출장)' : S.type === '훈련변동' ? '평소 17:00 훈련과 다른 날 (휴식·이동·자체경기·행사)' : '대회가 열리는 기간 — 달력에 노란 띠로 표시'}</span></div>
+    <label class="col"><span class="q">② 제목</span>${S.type === '대회기간' ? inp('tour', '대회 이름') : inp('kind', S.type === '훈련변동' ? '예) 3학년 휴식 / 자체경기' : '예) 코치 회의')}</label>
+    <div class="col"><span class="q">③ 날짜</span>${dateInp('date')}${S.type === '대회기간' ? `<span class="s">끝나는 날</span>${dateInp('end')}` : ''}</div>
+    ${S.type !== '대회기간' ? `<div class="col"><span class="q">④ 시간 · 장소 (안 써도 돼요)</span><input class="in" type="time" data-m="ko" value="${esc(S.ko)}">${inp('venue', '장소')}</div>` : `<div class="col"><span class="q">④ 장소</span>${inp('venue', '경기장')}${inp('addr', '주소')}</div>`}`;
+  const label = m ? `${md(S.date)} ${S.kind} vs ${S.opp || '상대 미정'}` : `${md(S.date)} ${S.type === '대회기간' ? S.tour || '대회' : S.kind || S.type}`;
+  return bar(e ? '일정 수정' : m ? '경기 추가' : '일정 추가', e ? `#/event/${e.id}` : `#/cal?d=${S.date}`, '취소') + `<div class="pg" style="gap:14px">${body}
+    <div class="col"><span class="q">${m ? '⑥' : '⑤'} 참가 학년</span><div class="g3">${['1', '2', '3'].map(g => `<button class="b ${grs.includes(g) ? 'on' : ''}" data-a="grTog" data-g="${g}" style="font-size:16px">${g}학년${grs.includes(g) ? ' ✓' : ''}</button>`).join('')}</div>
+      <button class="b sm ${grs.includes('신입생') ? 'on' : ''}" data-a="grTog" data-g="신입생">신입생${grs.includes('신입생') ? ' ✓' : ''}</button></div>
+    ${m ? (wk ? `<div class="note row"><div class="f1 col" style="gap:2px"><b>${S.gm === 'Y' ? '평일 경기라 학교 공문이 필요해요' : '공문 없이 저장해요'}</b><span class="s">${S.gm === 'Y' ? '저장하면 저녁 예약 작업이 공문을 준비해요. 필요 없는 경기는 옆을 눌러주세요.' : '공문이 필요하면 옆을 다시 눌러주세요.'}</span></div><button class="b sm ${S.gm === 'N' ? 'on' : ''}" data-a="set" data-k="gm" data-v="${S.gm === 'Y' ? 'N' : 'Y'}" style="font-size:12px">공문 불필요${S.gm === 'N' ? ' ✓' : ''}</button></div>` : '<span class="hint">주말 경기라 공문은 불필요로 저장돼요</span>') : ''}
+    <label class="col"><span class="q">메모 (안 써도 돼요)</span>${inp('memo', '예) 학교 버스 15:20 출발')}</label>
+    <button class="b pri" data-a="evSave" data-id="${e ? e.id : ''}">${esc(label)} 저장하기</button></div>`;
+}
+R['event-new'] = r => eventForm(r, null);
+R['event-edit'] = r => eventForm(r, byId('일정', r.a[0]));
+A.meetManual = () => { S.meet = minusMin(S.ko, 70); S.meetManual = true; render(); };
+A.venuePick = d => { S.venue = d.v; const v = T('경기장').find(x => x.이름 === d.v); S.addr = v ? v.주소 : S.addr; render(); };
+A.venueSel = (d, el) => { if (el.value) A.venuePick({ v: el.value }); };
+A.grTog = d => { const s = new Set((S.gr || '').split(',').filter(Boolean)); s.has(d.g) ? s.delete(d.g) : s.add(d.g); S.gr = ['1', '2', '3', '신입생'].filter(g => s.has(g)).join(','); render(); };
+A.evSave = d => {
+  const old = d.id ? byId('일정', d.id) : null, m = S.type === '경기';
+  if (!S.date) return toast('날짜를 골라 주세요');
+  if (m && !(S.opp || '').trim()) return toast('상대팀을 적어 주세요');
+  if (m && !S.gr) return toast('참가 학년을 골라 주세요');
+  if (S.type === '대회기간' && !(S.tour || '').trim()) return toast('대회 이름을 적어 주세요');
+  if (S.type === '대회기간' && S.end && S.end < S.date) return toast('끝나는 날이 시작보다 빨라요');
+  const need = m && S.gm === 'Y' && !isWeekend(S.date);
+  const row = { ...(old || {}), 유형: S.type, 날짜: S.date, 종료일: S.type === '대회기간' ? S.end || '' : '', 종류: S.type === '대회기간' ? '대회' : (S.kind || '').trim(), 대회명: (m && S.kind !== '대회') ? '' : (S.tour || '').trim(), 라운드: m ? (S.round || '').trim() : '',
+    상대: m ? S.opp.trim() : '', 경기장: (S.venue || '').trim(), 주소: (S.addr || '').trim(), 킥오프: S.ko || '', 집합: m ? (S.meetManual ? S.meet : minusMin(S.ko, 70)) : '', 집합장소: m ? (S.meetAt || '').trim() : '', 학년: S.gr || '', 비고: (S.memo || '').trim(),
+    공문상태: need ? (old && old.공문상태 && old.공문상태 !== '불필요' ? old.공문상태 : '미처리') : '불필요', 취소: 'N' };
+  if (row.경기장 && row.주소 && !T('경기장').some(v => v.이름 === row.경기장)) save('경기장', { 이름: row.경기장, 주소: row.주소 });
+  const sv = save('일정', row); toast('저장했어요'); rep(`#/event/${sv.id}`);
+};
+
+/* ── 결과 입력 ── */
+const lineup = e => { const en = entryOf(e.id); if (!en) return null; return isOfficial(e) ? { st: J(en.선발).filter(Boolean), sub: J(en.후보) } : { st: J(en.데려갈선수), sub: [] }; };
+R.result = r => {
+  const e = byId('일정', r.a[0]); if (!e) return R.home();
+  init(() => ({ us: hasResult(e) ? +e.우리점수 : 0, them: hasResult(e) ? +e.상대점수 : 0, sc: Object.fromEntries(J(e.득점자).map(s => [s.id, s.n])), vk: '풀경기', vurl: '', nv: [] }));
+  const goals = Object.values(S.sc).reduce((a, b) => a + b, 0), old = T('영상').filter(v => v.일정id === e.id), k = kindKey(e);
+  const res = S.us > S.them ? '승리' : S.us < S.them ? '패배' : '무승부';
+  const stp = (key) => `<div class="col" style="align-items:center;gap:8px"><span class="score">${S[key]}</span><div class="row"><button class="stp" data-a="score" data-k="${key}" data-n="-1">−</button><button class="stp" data-a="score" data-k="${key}" data-n="1">+</button></div></div>`;
+  return bar('결과 입력', `#/event/${e.id}`, '취소') + `<div class="pg" style="gap:14px">
+    <div class="row"><span class="tag" style="background:${KBG[k]};color:${KCOL[k]}">${esc(e.종류)}</span><b>${mdw(e.날짜)} vs ${esc(e.상대)}</b><span class="s">· ${gl(e.학년)}</span></div>
+    <div class="card"><span class="q">① 점수</span><div class="row" style="justify-content:space-around;align-items:flex-start"><div class="col" style="align-items:center"><b>FC현우</b>${stp('us')}</div><span class="score mut" style="margin-top:26px">:</span><div class="col" style="align-items:center"><b>${esc(e.상대)}</b>${stp('them')}</div></div></div>
+    <div class="card"><span class="q">② 득점한 선수</span><button class="li" data-a="sheet" data-s="scorer" style="text-align:left;background:var(--bg)"><div class="f1 col" style="gap:2px"><span class="s">선택된 득점 선수 ${Object.keys(S.sc).length}명 · ${goals}골</span><b>${Object.entries(S.sc).map(([id, n]) => `${esc(pName(id))} ×${n}`).join(' · ') || '아직 없음'}</b></div><span class="b xsm on">득점 선수 선택</span></button>
+      <span class="s ${goals === S.us ? 'grn' : 'amb'}" style="font-weight:700">${goals === S.us ? `점수 ${S.us}골과 맞아요 ✓` : goals < S.us ? `${S.us - goals}골이 아직 비어 있어요 (자책골이면 그대로 둬도 돼요)` : `득점자가 점수보다 ${goals - S.us}골 많아요`}</span></div>
+    <div class="card"><span class="q">③ 경기 영상 (유튜브 링크)</span><div class="row">${inp('vurl', '유튜브 링크 붙여넣기', 'inputmode="url"')}<button class="b on" data-a="resVidAdd" style="flex:none;padding:0 16px">추가</button></div>
+      <div class="g3">${['전반', '후반', '풀경기'].map(v => btn(v, 'vk', v, S.vk, 'sm')).join('')}</div>
+      ${old.map(v => `<div class="row"><span class="pill" style="background:var(--bk);color:var(--gold)">${esc(v.구분)}</span><span class="f1 el s">${esc(v.url.replace(/^https?:\/\/(www\.)?/, ''))}</span><button class="b xsm dan" data-a="vidDel" data-id="${v.id}">빼기</button></div>`).join('')}
+      ${S.nv.map((v, i) => `<div class="row"><span class="pill" style="background:var(--navy)">${esc(v.구분)} · 새로</span><span class="f1 el s">${esc(v.url.replace(/^https?:\/\/(www\.)?/, ''))}</span><button class="b xsm dan" data-a="resVidRm" data-i="${i}">빼기</button></div>`).join('')}
+      <span class="hint">유튜브 앱에서 "공유 → 링크 복사" 한 뒤 여기 붙여넣으면 돼요</span></div>
+    <button class="b pri" data-a="resSave">${S.us} : ${S.them} ${res}${S.nv.length ? ` · 영상 ${S.nv.length}개` : ''} 저장하기</button>
+    <span class="hint" style="text-align:center">점수만 넣고 득점자·영상은 나중에 넣어도 돼요</span>
+    ${hasResult(e) ? '<button class="b dan sm" data-a="resClear">입력한 결과 지우기</button>' : ''}</div>`;
+};
+A.score = d => { S[d.k] = Math.max(0, S[d.k] + +d.n); render(); };
+SH.scorer = r => {
+  const e = byId('일정', r.a[0]), lu = lineup(e), goals = Object.values(S.sc).reduce((a, b) => a + b, 0);
+  const row = id => { const p = byId('선수', id); if (!p) return ''; const n = S.sc[id] || 0; return `<div class="li" style="${n ? 'background:var(--blubg);border-color:var(--navy)' : ''};padding:8px 10px"><span class="no">${esc(p.배번)}</span><div class="f1 col" style="gap:0"><b>${esc(p.이름)}</b><span class="xs">${esc(p.포지션)} · ${p.학년}학년</span></div><b style="font-size:20px;min-width:20px;text-align:center;color:${n ? 'var(--navy)' : 'var(--line2)'}">${n || ''}</b><button class="stp" data-a="goal" data-id="${id}" data-n="-1" style="width:40px;height:40px">−</button><button class="stp" data-a="goal" data-id="${id}" data-n="1" style="width:40px;height:40px">+</button></div>`; };
+  const groups = lu ? (isOfficial(e) ? [[`선발 ${lu.st.length}`, lu.st], [`후보 ${lu.sub.length}`, lu.sub]] : [[`데려간 선수 ${lu.st.length}`, lu.st]]) : (e.학년 || '1,2,3').split(',').map(g => [`${g}학년`, players(g).map(p => p.id)]);
+  return `<div class="sb"><span class="big">득점 선수 선택</span><button class="b xsm" data-a="closeSheet">닫기 ✕</button></div>
+    <div class="note">vs ${esc(e.상대)} · 우리 득점 <b>${S.us}</b>골 · 고른 골 <b>${goals} / ${S.us}</b>${goals === S.us ? ' ✓' : ''}<br><span class="s">${lu ? '이 경기 엔트리에 있는 선수만 보여요.' : '엔트리를 안 짜서 참가 학년 전체가 보여요.'} 오른쪽 <b>+</b> 를 누르면 골이 올라가요.</span></div>
+    ${groups.map(([t, ids]) => `<span class="sec">${t}</span>${ids.map(row).join('')}`).join('')}
+    <button class="b pri" data-a="closeSheet">선택 완료${goals ? ' — ' + Object.entries(S.sc).map(([id, n]) => `${esc(pName(id))} ${n}`).join(' · ') : ''}</button>`;
+};
+A.goal = d => { const n = Math.max(0, (S.sc[d.id] || 0) + +d.n); if (n) S.sc[d.id] = n; else delete S.sc[d.id]; render(); };
+A.resVidAdd = () => { const u = (S.vurl || '').trim(); if (!ytId(u)) return toast('유튜브 링크가 아니에요'); S.nv.push({ 구분: S.vk, url: u }); S.vurl = ''; S.vk = S.vk === '전반' ? '후반' : S.vk; render(); };
+A.resVidRm = d => { S.nv.splice(+d.i, 1); render(); };
+A.vidDel = d => { if (confirm('이 영상 링크를 지울까요?')) { remove('영상', d.id); render(); } };
+const vidKind = e => /리그/.test(e.종류) ? '리그' : e.종류;
+A.resSave = () => {
+  const e = byId('일정', parse().a[0]);
+  save('일정', { ...e, 우리점수: String(S.us), 상대점수: String(S.them), 득점자: JSON.stringify(Object.entries(S.sc).map(([id, n]) => ({ id, n }))), 결과입력자: ME.이름 });
+  S.nv.forEach(v => save('영상', { 일정id: e.id, 날짜: e.날짜, 제목: `vs ${e.상대}`, 구분: v.구분, url: v.url, 경기종류: vidKind(e), 대회명: e.대회명 || '' }));
+  toast('결과를 저장했어요'); rep(`#/event/${e.id}`);
+};
+A.resClear = () => { const e = byId('일정', parse().a[0]); if (!confirm('점수와 득점자를 지울까요? (영상은 남아요)')) return; save('일정', { ...e, 우리점수: '', 상대점수: '', 득점자: '', 결과입력자: '' }); rep(`#/event/${e.id}`); };
+
+/* ── 엔트리 ── */
+const FM = {
+  '4-4-2': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.2, .45], [.4, .45], [.6, .45], [.8, .45], [.36, .15], [.64, .15]],
+  '4-3-3': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.25, .5], [.5, .5], [.75, .5], [.2, .2], [.5, .13], [.8, .2]],
+  '4-2-3-1': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.36, .56], [.64, .56], [.2, .34], [.5, .34], [.8, .34], [.5, .12]],
+  '4-1-4-1': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.5, .533], [.2, .327], [.4, .327], [.6, .327], [.8, .327], [.5, .12]]
+};
+R.entry = r => {
+  const e = byId('일정', r.a[0]); if (!e) return R.home();
+  const en = entryOf(e.id), off = isOfficial(e), NS = +setting('엔트리_선발', 11), NB = +setting('엔트리_후보', 12), egr = (e.학년 || '1,2,3').split(',').filter(g => /^\d$/.test(g));
+  init(() => ({ fm: en && FM[en.포메이션] ? en.포메이션 : '4-1-4-1', st: en ? [...J(en.선발), ...Array(NS).fill('')].slice(0, NS) : Array(NS).fill(''), sub: en ? J(en.후보) : [], go: en ? J(en.데려갈선수) : [], g: egr.slice(-1)[0] || '3', dirty: false }));
+  const head = `<div class="col" style="gap:2px"><span class="big">${mdw(e.날짜)} ${esc(evTitle(e))}</span><span class="s">${gl(e.학년)} · ${off ? `리그/대회 경기는 선발 ${NS} + 후보 ${NB}` : '연습경기는 선발/후보 없이 데려갈 선수만 체크'}</span></div>`;
+  const gtabs = `<div class="tabs">${['3', '2', '1'].map(g => `<button class="b sm ${S.g === g ? 'on' : ''}" data-a="set" data-k="g" data-v="${g}">${g}학년${egr.includes(g) ? '' : ' ↑'}</button>`).join('')}</div>`;
+  const absent = absOn(e.날짜), absTxt = absent.length ? `<div class="note" style="background:var(--redbg);border-color:#f0c9c4"><b class="red">이날 불참:</b> ${absent.map(a => `${esc(pName(a.선수id))}(${esc(a.사유)})`).join(' · ')}</div>` : '';
+  const save = `<button class="b pri" data-a="entrySave">저장</button>`, topbar = bar(hasResult(e) ? '출전 명단' : off ? '출전 명단' : '데려갈 선수', `#/event/${e.id}`, '경기', `<button class="act" data-a="entrySave">저장</button>`);
+  if (!off) {
+    const list = players(S.g), all = list.every(p => S.go.includes(p.id));
+    return topbar + `<div class="pg">${head}<div class="sb" style="align-items:center"><span>체크한 선수 <b style="font-size:18px">${S.go.length}</b>명</span><button class="b xsm ${all ? 'on' : ''}" data-a="goAll">${S.g}학년 전체 ${all ? '해제' : '선택'}</button></div>${gtabs}
+      ${list.map(p => { const on = S.go.includes(p.id), a = absOf(p.id, e.날짜); return `<button class="li" data-a="goTog" data-id="${p.id}" style="text-align:left;${a ? 'opacity:.6' : ''}"><span class="chk ${on ? 'on' : ''}">✓</span><span class="no">${esc(p.배번)}</span><b class="f1">${esc(p.이름)}</b><span class="s">${esc(p.포지션)}</span>${a ? absPill(a) : ''}</button>`; }).join('')}
+      <span class="hint">불참 등록된 선수는 빨간 표시 · 다른 학년 탭에서 올려뛰기 선수도 체크 가능</span>${absTxt}${save}</div>`;
+  }
+  const pts = FM[S.fm], subList = players(S.g).filter(p => !S.st.includes(p.id));
+  return topbar + `<div class="pg">${head}<span class="q">포메이션</span><div class="tabs">${Object.keys(FM).map(f => `<button class="b sm ${S.fm === f ? 'on' : ''}" data-a="set" data-k="fm" data-v="${f}">${f}</button>`).join('')}</div>
+    <div class="pitch">${pts.map(([x, y], i) => { const p = byId('선수', S.st[i]); return `<button class="slot ${i === 0 ? 'gk' : ''} ${p ? '' : 'emp'}" style="left:${x * 100}%;top:${y * 100}%" data-a="sheet" data-s="slot" data-k="slot" data-v="${i}"><span class="c">${p ? esc(p.배번) : '+'}</span><span class="n">${p ? esc(p.이름) : i === 0 ? 'GK' : ''}</span></button>`; }).join('')}</div>
+    <span class="s">동그라미를 누르면 그 자리에 넣을 선수 목록이 떠요 · 선발 <b>${S.st.filter(Boolean).length}/${NS}</b></span>
+    <div class="sb"><span class="q">후보 ${S.sub.length}/${NB}</span><span class="xs">선발에 들어간 선수는 안 보여요</span></div>${gtabs}
+    <div class="g3">${subList.map(p => { const on = S.sub.includes(p.id), a = absOf(p.id, e.날짜); return `<button class="b ${on ? 'on' : ''}" data-a="subTog" data-id="${p.id}" style="height:52px;flex-direction:column;gap:0;font-size:13px;${a ? 'opacity:.55' : ''}"><span><span style="color:${on ? 'var(--gold)' : 'var(--navy)'};font-weight:900">${esc(p.배번)}</span> ${esc(p.이름)}</span>${a ? `<span style="font-size:9px;color:${on ? '#fff' : 'var(--red)'}">${esc(a.사유)}</span>` : ''}</button>`; }).join('') || '<span class="s">이 학년은 모두 선발이에요</span>'}</div>
+    ${absTxt}${save}</div>`;
+};
+SH.slot = r => {
+  const e = byId('일정', r.a[0]), i = +S.slot, cur = S.st[i], egr = (e.학년 || '1,2,3').split(',');
+  const order = [...['3', '2', '1'].filter(g => egr.includes(g)), ...['3', '2', '1'].filter(g => !egr.includes(g))];
+  const row = p => { const a = absOf(p.id, e.날짜), sub = S.sub.includes(p.id); return `<button class="b" data-a="slotPut" data-id="${p.id}" style="height:52px;flex-direction:column;gap:0;font-size:13px;${a ? 'opacity:.55' : ''}"><span><b class="navy">${esc(p.배번)}</b> ${esc(p.이름)}</span><span style="font-size:9px;color:${a ? 'var(--red)' : 'var(--mut)'}">${a ? esc(a.사유) : esc(p.포지션) + (sub ? ' · 후보' : '')}</span></button>`; };
+  return `<div class="sb"><span class="big">${i === 0 ? 'GK' : (i + 1) + '번'} 자리에 넣을 선수</span><button class="b xsm" data-a="closeSheet">닫기 ✕</button></div>
+    ${cur ? `<button class="b dan" data-a="slotPut" data-id="">${esc(pName(cur))} 빼고 비우기</button>` : ''}
+    ${order.map(g => { let ps = players(g).filter(p => !S.st.includes(p.id)); if (i === 0) ps = ps.sort((a, b) => (b.포지션 === 'GK') - (a.포지션 === 'GK')); return ps.length ? `<span class="sec">${g}학년${egr.includes(g) ? '' : ' (올려/내려뛰기)'}</span><div class="g3">${ps.map(row).join('')}</div>` : ''; }).join('')}`;
+};
+A.slotPut = d => { S.st[+S.slot] = d.id; S.sub = S.sub.filter(x => x !== d.id); S.sheet = null; render(); };
+A.subTog = d => { const NB = +setting('엔트리_후보', 12); if (S.sub.includes(d.id)) S.sub = S.sub.filter(x => x !== d.id); else if (S.sub.length >= NB) return toast(`후보는 ${NB}명까지예요`); else S.sub.push(d.id); render(); };
+A.goTog = d => { S.go = S.go.includes(d.id) ? S.go.filter(x => x !== d.id) : [...S.go, d.id]; render(); };
+A.goAll = () => { const ids = players(S.g).map(p => p.id), all = ids.every(i => S.go.includes(i)); S.go = all ? S.go.filter(i => !ids.includes(i)) : [...new Set([...S.go, ...ids])]; render(); };
+A.entrySave = () => {
+  const e = byId('일정', parse().a[0]), en = entryOf(e.id), off = isOfficial(e);
+  save('엔트리', { ...(en || {}), 일정id: e.id, 포메이션: S.fm, 선발: JSON.stringify(off ? S.st : (en ? J(en.선발) : [])), 후보: JSON.stringify(off ? S.sub : []), 데려갈선수: JSON.stringify(off ? [] : S.go) });
+  toast('명단을 저장했어요'); rep(`#/event/${e.id}`);
+};
+
+/* ── 불참 올리기 ── */
+const PARTS = ['발목', '무릎', '햄스트링', '허벅지', '종아리', '발', '허리', '어깨', '손목', '머리', '기타'];
+R.absence = r => {
+  const td = today();
+  init(() => { const p = r.q.p ? byId('선수', r.q.p) : null; return { from: r.q.d || td, to: '', ps: p ? [p.id] : [], g: p ? p.학년 : '3', why: '부상', part: '', memo: '', who: ME.이름 }; });
+  const inj = S.why === '부상', quick = [td, addDays(td, 1)];
+  return bar('불참 올리기', 'javascript:history.back()', '취소', `<button class="act" data-a="absSave">저장</button>`) + `<div class="pg" style="gap:14px">
+    <div class="col"><span class="q">① 언제부터 못 나와요?</span><div class="g3">${btn('오늘 ' + md(td), 'from', td, S.from)}${btn('내일 ' + md(quick[1]), 'from', quick[1], S.from)}<span class="b ${quick.includes(S.from) ? '' : 'on'}" style="position:relative;overflow:hidden">${quick.includes(S.from) ? '날짜 고르기' : mdw(S.from)}<input type="date" data-m="from" data-c="rerender" value="${esc(S.from)}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></span></div>
+      <div class="li" style="padding:8px 12px"><span class="f1">언제까지 <b>${S.to ? mdw(S.to) : ['부상', '질병'].includes(S.why) ? '복귀 처리할 때까지' : '하루'}</b></span><input class="in" type="date" data-m="to" data-c="rerender" value="${esc(S.to)}" min="${esc(S.from)}" style="width:150px;height:38px">${S.to ? '<button class="b xsm" data-a="set" data-k="to" data-v="">비우기</button>' : ''}</div>
+      <span class="hint">비워두면 부상·질병은 "복귀 처리" 전까지 계속, 그 외에는 하루로 올라가요</span></div>
+    <div class="col"><div class="sb"><span class="q">② 누가요? (여러 명 가능)</span><span class="s navy" style="font-weight:900">${S.ps.length}명 선택</span></div><div class="tabs">${['3', '2', '1'].map(g => btn(g + '학년', 'g', g, S.g, 'sm')).join('')}</div>
+      <div class="g3">${players(S.g).map(p => { const on = S.ps.includes(p.id); return `<button class="b ${on ? 'on' : ''}" data-a="absP" data-id="${p.id}" style="font-size:13px"><span style="color:${on ? 'var(--gold)' : 'var(--navy)'};font-weight:900">${esc(p.배번)}</span>${esc(p.이름)}</button>`; }).join('')}</div>
+      ${S.ps.length ? `<span class="s">${S.ps.map(pName).map(esc).join(', ')}</span>` : ''}</div>
+    <div class="col"><span class="q">③ 왜요?</span><div class="g3">${['부상', '질병', '학교행사', '가족행사', '기타'].map(w => btn(w, 'why', w, S.why)).join('')}</div>
+      ${inj ? `<span class="s red" style="font-weight:700">부상 부위</span><div class="row" style="flex-wrap:wrap;gap:6px">${PARTS.map(p => `<button class="b sm ${S.part === p ? 'redon' : 'redoff'}" data-a="set" data-k="part" data-v="${p}" style="padding:0 14px">${p}</button>`).join('')}</div>` : ''}</div>
+    <label class="col"><span class="q">④ 메모 (안 적어도 돼요)</span>${inp('memo', '예) 염좌, 1주 휴식 / 수련회')}</label>
+    <div class="li" style="padding:8px 12px"><span class="f1">연락받은 선생님 <b>${esc(S.who)}</b></span><select class="in" data-m="who" data-c="rerender" style="width:130px;height:38px">${T('스태프').map(s => `<option ${s.이름 === S.who ? 'selected' : ''}>${esc(s.이름)}</option>`).join('')}</select></div>
+    <span class="hint">스태프 앱에서만 보이고 밴드·학부모 공지에는 나가지 않아요</span>
+    <button class="b pri" data-a="absSave">저장</button></div>`;
+};
+A.absP = d => { S.ps = S.ps.includes(d.id) ? S.ps.filter(x => x !== d.id) : [...S.ps, d.id]; render(); };
+A.absSave = () => {
+  if (!S.ps.length) return toast('선수를 골라 주세요');
+  if (S.to && S.to < S.from) return toast('끝나는 날이 시작보다 빨라요');
+  S.ps.forEach(id => save('불참', { 선수id: id, 시작일: S.from, 종료일: S.to || '', 사유: S.why, 부위: S.why === '부상' ? S.part : '', 메모: (S.memo || '').trim(), 연락받은사람: S.who, 취소: 'N' }));
+  toast(`불참 ${S.ps.length}명 올렸어요`); history.back();
+};
