@@ -144,3 +144,16 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .hdock a{width:48px;height:44px;border-radius:22px;display:grid;place-items:center;color:#9a9da6}
 .hdock a.on{background:var(--hink);width:auto;padding:0 16px;display:flex;gap:7px;font-size:13px;font-weight:700;color:#fff}
 .hdock a.add{background:#e9c75a;color:#0b0b0c;width:44px;border-radius:50%}.hdock a.add .hi{stroke-width:2.2}
+
+/* 홈: 코치 말풍선 · 쉬는 날 빨간 톤 */
+.hstage{height:auto;min-height:214px;display:flex;align-items:stretch;padding:16px 10px 16px 16px;gap:4px}
+.hstage .msg{position:static;flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.hstage .say{margin:0;position:relative;background:#fff;border-radius:18px;padding:11px 13px;font-size:14px;line-height:1.5;letter-spacing:-.2px;box-shadow:0 4px 14px rgba(20,20,30,.07);word-break:keep-all}
+.hstage .msg .say b{display:inline;font-size:inherit;font-weight:900;margin:0;letter-spacing:inherit;overflow:visible}
+.hstage .say:after{content:'';position:absolute;right:-7px;top:22px;width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:3px}
+.hstage .go{position:static;margin-top:auto}
+.hstage .figcol{flex:0 0 106px;position:relative;align-self:stretch}
+.hstage .pod{right:-4px;bottom:0;width:112px}.hstage .fig{right:2px;bottom:12px}
+.hstage.t-off{background:linear-gradient(180deg,#fbdcd7,#f8ece9)}.hstage.t-off .tag{color:#c23a2f;border-color:#c23a2f}.hstage.t-off .say b{color:#c23a2f}
+.hdays button.off:not(.on){background:#fbe3df}.hdays button.off:not(.on) b{color:#c23a2f}
+.hq .ck{color:#fff}a.hq em{color:var(--hsub)}a.hq em.hot{color:#e5484d}
