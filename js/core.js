@@ -181,6 +181,7 @@ function render() {
   const tc = $('#tdcol'); if (tc && !same) tc.parentNode.scrollLeft = tc.offsetLeft - tc.parentNode.offsetLeft - 8;   // 주간 일정은 오늘부터 보이게
   if (same && $('.sheet')) $('.sheet').scrollTop = sy;
   document.body.style.overflow = S.sheet ? 'hidden' : '';
+  if (fn.after) fn.after(same);
   paintSync();
 }
 const go = h => { location.hash = h; };
