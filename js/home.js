@@ -94,7 +94,8 @@ R.more = () => {
   return bar('메뉴', '#/', '홈') + `<div class="pg">
     ${menu.map(([t, s, h]) => `<a class="li" href="${h}" style="padding:15px 14px"><span class="f1" style="font-size:15px;font-weight:800">${t}</span><span class="s">${esc(s)} ›</span></a>`).join('')}
     <div class="card" style="margin-top:6px"><span class="h">내 정보</span><span style="font-size:15px;font-weight:800">${esc(ME.이름)} 선생님 · ${esc(ME.역할)}</span>
-      <span class="s">마지막 동기화 ${esc(lastLoad || '-')}${OUT.length ? ` · 저장 대기 ${OUT.length}건` : ''}</span>
+      <span class="s">마지막 동기화 ${esc(lastLoad || '-')}${OUT.length ? ` · 저장 대기 ${OUT.length}건` : ''}${pushState() === 'on' ? ' · 알림 켜짐' : ''}</span>
+      ${pushState() === 'off' ? '<button class="b gold" data-a="pushOn">🔔 이 폰으로 알림 받기</button><span class="hint">알림은 한 사람당 기기 한 대만 받아요. 여기서 켜면 전에 쓰던 앱 쪽 알림은 꺼져요.</span>' : ''}
       <div class="g2">${API ? '<button class="b sm" data-a="refresh">↻ 새로고침</button>' : '<button class="b sm" data-a="resetDemo">↺ 처음 자료로</button>'}<button class="b sm dan" data-a="logout">로그아웃</button></div></div>
     <span class="hint" style="text-align:center">FC현우 스태프 v3.0 · ${API ? '데이터는 구글 시트에 저장돼요' : '체험 모드 · 이 기기에만 저장돼요'}</span>
   </div>`;

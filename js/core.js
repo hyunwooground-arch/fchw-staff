@@ -45,7 +45,8 @@ const COLS = {
   수익월: ['id', '월', '월말잔액', '입금', '출금', '부족분', '비고', '수정자', '수정시각']
 };
 const TABS = Object.keys(COLS);
-const API = (window.FCHW_API || '').trim();
+const API = (self.FCHW_API || '').trim();
+const FB = self.FCHW_FIREBASE || null, FB_VER = '10.14.1';
 const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('기기 저장 공간이 부족해요'); } },
@@ -248,15 +249,47 @@ A.login = async () => {
 A.pickMe = d => { const s = byId('스태프', d.id); ME = { id: s.id, 이름: s.이름, 역할: s.역할 }; LS.set('fchw.me', ME); location.hash = '#/'; render(); };
 A.logout = () => {
   if (OUT.length && !confirm(`아직 시트에 못 보낸 변경 ${OUT.length}건이 있어요. 로그아웃하면 사라져요. 계속할까요?`)) return;
-  ['fchw.me', 'fchw.pw', 'fchw.db', 'fchw.out', 'fchw.loaded'].forEach(LS.del);
+  ['fchw.me', 'fchw.pw', 'fchw.db', 'fchw.out', 'fchw.loaded', 'fchw.push'].forEach(LS.del);
   ME = null; DB = null; OUT = []; location.hash = '#/'; render();
 };
 A.refresh = () => refresh(false);
 A.resetDemo = async () => { if (!confirm('이 기기에서 바꾼 내용을 지우고 내보낸 자료로 되돌릴까요?')) return; await loadAll(); toast('되돌렸어요'); render(); };
+
+/* ───────── 푸시 알림 (Firebase 웹) ───────── */
+const pushSupported = () => !!FB && !!API && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('알림 모듈을 못 불러왔어요')); document.head.appendChild(s); });
+let fbMsg = null;
+async function fbMessaging() {
+  if (fbMsg) return fbMsg;
+  await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
+  await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging-compat.js`);
+  firebase.initializeApp(FB.config);
+  fbMsg = firebase.messaging();
+  fbMsg.onMessage(p => { const n = p.notification || p.data || {}; toast(`🔔 ${n.title || '알림'}${n.body ? ' · ' + n.body : ''}`); refresh(true); });   // 앱을 보고 있을 때 온 알림
+  return fbMsg;
+}
+/** 이 기기를 알림 받을 기기로 서버에 등록 (스태프 한 사람당 기기 하나) */
+async function pushRegister() {
+  const m = await fbMessaging(), reg = await navigator.serviceWorker.ready;
+  const tok = await m.getToken({ vapidKey: FB.vapidKey, serviceWorkerRegistration: reg });
+  if (!tok) throw new Error('알림 토큰을 못 받았어요');
+  if (tok !== LS.get('fchw.push', '')) { await api({ user: ME.이름, pushToken: tok }); LS.set('fchw.push', tok); }
+  return tok;
+}
+A.pushOn = async () => {
+  try {
+    if (Notification.permission === 'denied') return toast('이 폰에서 알림이 차단돼 있어요 · 폰 설정에서 풀어 주세요');
+    if (await Notification.requestPermission() !== 'granted') return toast('알림을 허용해야 받을 수 있어요');
+    toast('알림 등록 중…'); await pushRegister(); toast('이 폰으로 알림이 와요 ✓'); render();
+  } catch (e) { toast('알림 등록 실패 · ' + e.message); }
+};
+const pushState = () => !pushSupported() ? 'none' : Notification.permission === 'granted' && LS.get('fchw.push', '') ? 'on' : 'off';
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.fchwOpen) { location.hash = e.data.fchwOpen; refresh(true); } });
 
 async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (!API && !DB) { try { await loadAll(); } catch (e) { DB = null; } }
   render();
   if (API && ME && DB) refresh(true);
+  if (ME && DB && pushState() === 'on') pushRegister().catch(() => {});   // 토큰이 바뀌었으면 다시 등록
 }
