@@ -38,37 +38,41 @@ const HI = {
   won: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 9.5l1.8 5.5 2.7-5 2.7 5 1.8-5.5M7 12h10"/>'
 };
 const hi = k => `<svg class="hi" viewBox="0 0 24 24">${HI[k]}</svg>`;
-const COACH = `<svg viewBox="0 0 102 158" aria-hidden="true"><ellipse cx="50" cy="151" rx="27" ry="4.5" fill="#000" opacity=".13"/>
+const CO = { bk: '#17181c', sk: '#e9bf9a', gd: '#d9b548' };
+const coachBody = `<ellipse cx="50" cy="151" rx="27" ry="4.5" fill="#000" opacity=".13"/>
 <path d="M42 118v24M58 118v24" stroke="#2b2d34" stroke-width="11" stroke-linecap="round"/>
-<path d="M32 148q1-7 9-7t8 7z" fill="#fff" stroke="#17181c" stroke-width="1.2"/><path d="M52 148q0-7 8-7t9 7z" fill="#fff" stroke="#17181c" stroke-width="1.2"/>
-<path d="M30 60l-8 30" stroke="#17181c" stroke-width="13" stroke-linecap="round"/><circle cx="22" cy="95" r="5" fill="#e9bf9a"/>
-<path d="M28 53q22-10 44 0l4 73q-26 6-52 0z" fill="#17181c"/><path d="M50 50v78" stroke="#33353c" stroke-width="1.5"/><path d="M26.5 78h47M25.5 102h49" stroke="#2a2c33" stroke-width="1.5"/>
-<circle cx="61" cy="66" r="5.5" fill="none" stroke="#d9b548" stroke-width="1.5"/><text x="61" y="68.3" text-anchor="middle" font-family="Bebas Neue" font-size="6" fill="#d9b548">HW</text>
-<path d="M42 50q8 7 16 0" fill="none" stroke="#3a3c44" stroke-width="5" stroke-linecap="round"/>
-<g transform="rotate(-10 78 96)"><rect x="66" y="80" width="25" height="32" rx="3" fill="#fff" stroke="#17181c" stroke-width="1.4"/><rect x="73" y="77.5" width="11" height="5" rx="2" fill="#d9b548"/><path d="M70 91h17M70 97h17" stroke="#c9ccd3" stroke-width="1.5"/><circle cx="73" cy="104" r="1.8" fill="#e5484d"/><circle cx="84" cy="103" r="1.8" fill="#17181c"/><path d="M75 104l7-1" stroke="#17181c" stroke-width="1" stroke-dasharray="2 1.5"/></g>
-<path d="M71 60l8 24" stroke="#17181c" stroke-width="13" stroke-linecap="round"/><circle cx="80" cy="90" r="5" fill="#e9bf9a"/>
-<rect x="44.5" y="38" width="11" height="12" rx="4" fill="#d9a981"/><circle cx="50" cy="27" r="15.5" fill="#e9bf9a"/>
-<path d="M34 24q1-15 16-15t16 15z" fill="#17181c"/><path d="M33 24h36q8 1 9 5H34z" fill="#17181c"/><path d="M44 12.5q6-3 12 0" stroke="#d9b548" stroke-width="2" fill="none"/></svg>`;
+<path d="M32 148q1-7 9-7t8 7z" fill="#fff" stroke="${CO.bk}" stroke-width="1.2"/><path d="M52 148q0-7 8-7t9 7z" fill="#fff" stroke="${CO.bk}" stroke-width="1.2"/>`;
+const coachCoat = `<path d="M28 53q22-10 44 0l4 73q-26 6-52 0z" fill="${CO.bk}"/><path d="M50 50v78" stroke="#33353c" stroke-width="1.5"/><path d="M26.5 78h47M25.5 102h49" stroke="#2a2c33" stroke-width="1.5"/>
+<path d="M42 50q8 7 16 0" fill="none" stroke="#3a3c44" stroke-width="5" stroke-linecap="round"/>`;
+const coachHead = `<rect x="44.5" y="38" width="11" height="12" rx="4" fill="#d9a981"/><circle cx="50" cy="27" r="15.5" fill="${CO.sk}"/>
+<path d="M34 24q1-15 16-15t16 15z" fill="${CO.bk}"/><path d="M33 24h36q8 1 9 5H34z" fill="${CO.bk}"/><path d="M44 12.5q6-3 12 0" stroke="${CO.gd}" stroke-width="2" fill="none"/>`;
+/** 막내 코치. sign 이 있으면 두 손으로 판을 들고 있음 ('dark' = 공식경기용 검정 판) */
+const coach = sign => `<svg viewBox="0 0 102 158" aria-hidden="true">${coachBody}` + (sign
+  ? `${coachCoat}<path d="M31 59l-9 20" stroke="${CO.bk}" stroke-width="13" stroke-linecap="round"/><path d="M71 59l9 20" stroke="${CO.bk}" stroke-width="13" stroke-linecap="round"/>
+<rect x="13" y="66" width="76" height="40" rx="5" fill="${sign === 'dark' ? CO.bk : '#fff'}" stroke="${sign === 'dark' ? CO.gd : CO.bk}" stroke-width="1.8"/>
+<text x="51" y="83" text-anchor="middle" font-size="15" font-weight="900" fill="${sign === 'dark' ? CO.gd : CO.bk}" letter-spacing="-.5">경기</text>
+<text x="51" y="98" text-anchor="middle" font-size="11.5" font-weight="900" fill="${sign === 'dark' ? '#fff' : '#c23a2f'}" letter-spacing="-.3">있어요!</text>
+<circle cx="15" cy="84" r="5.5" fill="${CO.sk}"/><circle cx="87" cy="84" r="5.5" fill="${CO.sk}"/>`
+  : `<path d="M30 60l-8 30" stroke="${CO.bk}" stroke-width="13" stroke-linecap="round"/><circle cx="22" cy="95" r="5" fill="${CO.sk}"/>${coachCoat}
+<circle cx="61" cy="66" r="5.5" fill="none" stroke="${CO.gd}" stroke-width="1.5"/><text x="61" y="68.3" text-anchor="middle" font-family="Bebas Neue" font-size="6" fill="${CO.gd}">HW</text>
+<g transform="rotate(-10 78 96)"><rect x="66" y="80" width="25" height="32" rx="3" fill="#fff" stroke="${CO.bk}" stroke-width="1.4"/><rect x="73" y="77.5" width="11" height="5" rx="2" fill="${CO.gd}"/><path d="M70 91h17M70 97h17" stroke="#c9ccd3" stroke-width="1.5"/><circle cx="73" cy="104" r="1.8" fill="#e5484d"/><circle cx="84" cy="103" r="1.8" fill="${CO.bk}"/><path d="M75 104l7-1" stroke="${CO.bk}" stroke-width="1" stroke-dasharray="2 1.5"/></g>
+<path d="M71 60l8 24" stroke="${CO.bk}" stroke-width="13" stroke-linecap="round"/><circle cx="80" cy="90" r="5" fill="${CO.sk}"/>`) + `${coachHead}</svg>`;
 const HOME_DAYS = 5;
 const dayTag = d => d === today() ? '오늘' : `${+d.slice(8)}일 ${DOW[dow(d)]}`;
 
-/** 그날 무대 카드: 막내 코치가 일정을 읊어 주는 말 + 눌렀을 때 갈 곳 */
+/** 그날 무대 카드에 올릴 대표 일정 하나 */
 function stageOf(d) {
-  const n = diffDays(today(), d), when = n === 0 ? '오늘' : n === 1 ? '내일' : DOW[dow(d)] + '요일';
   const evs = events().filter(e => onDate(e, d) && e.유형 !== '대회기간').sort((a, b) => (isMatch(b) - isMatch(a)) || (a.킥오프 || '99').localeCompare(b.킥오프 || '99'));
-  const name = e => isMatch(e) ? `${e.학년 ? gl(e.학년) + ' ' : ''}${e.종류}` : (e.종류 || e.비고 || (e.유형 === '스태프일정' ? '스태프 일정' : '훈련 변동'));
+  const more = evs.length > 1 ? `외 ${evs.length - 1}건` : '';
   if (evs.length) {
-    const e = evs[0], rest = evs.slice(1); let say;
-    if (isMatch(e) && hasResult(e)) say = `${when} <b>${esc(e.상대 || '상대 미정')}</b>전은 <b>${esc(e.우리점수)} : ${esc(e.상대점수)}</b>로 끝났어요.`;
-    else if (isMatch(e)) say = `${when}${n ? '은' : '은'} ${e.킥오프 ? `<b>${esc(e.킥오프)}</b>에 ` : ''}<b>${esc(name(e))}</b>가 있어요. 상대는 <b>${esc(e.상대 || '아직 미정')}</b>${e.집합 ? `, 집합은 <b>${esc(e.집합)}</b>이에요.` : '이에요.'}`;
-    else say = `${when}은 ${e.킥오프 ? `<b>${esc(e.킥오프)}</b>에 ` : ''}<b>${esc(name(e))}</b> 일정이 있어요.`;
-    if (rest.length) say += ` 그리고 ${rest[0].킥오프 ? esc(rest[0].킥오프) + ' ' : ''}<b>${esc(name(rest[0]))}</b>도 있어요${rest.length > 1 ? ` (외 ${rest.length - 1}건)` : ''}.`;
-    const official = isOfficial(e);
-    return { type: !isMatch(e) ? 'train' : official ? 'league' : 'match', tag: isMatch(e) ? e.종류 : e.유형 === '스태프일정' ? '스태프 일정' : '훈련 변동', say, go: isMatch(e) ? (hasResult(e) ? '결과 보기 ›' : '경기 보기 ›') : '자세히 ›', href: `#/event/${e.id}` };
+    const e = evs[0];
+    if (isMatch(e)) return { type: isOfficial(e) ? 'league' : 'match', sign: hasResult(e) ? '' : isOfficial(e) ? 'dark' : 'light', tag: e.종류 + (e.학년 ? ' ' + gl(e.학년) : ''), time: hasResult(e) ? `${e.우리점수} : ${e.상대점수}` : (e.킥오프 || '시간 미정'), title: `vs ${e.상대 || '미정'}`,
+      sub: [e.집합 ? '집합 ' + e.집합 : '', e.경기장, more].filter(Boolean).join(' · '), go: hasResult(e) ? '결과 보기 ›' : '경기 보기 ›', href: `#/event/${e.id}` };
+    return { type: 'train', tag: e.유형 === '스태프일정' ? '스태프 일정' : '훈련 변동', time: e.킥오프 || '', title: e.종류 || e.비고 || e.유형, sub: [e.경기장, e.학년 ? gl(e.학년) : '', more].filter(Boolean).join(' · '), go: '자세히 ›', href: `#/event/${e.id}` };
   }
-  if (!isWeekend(d)) { const c = absOn(d).length; return { type: 'train', tag: '훈련', say: `${when}은 경기 없이 <b>${esc(setting('훈련시간', '17:00'))} 팀 훈련</b>이에요.${c ? ` 불참은 <b>${c}명</b> 있어요.` : ''}`, go: '달력 보기 ›', href: `#/cal?d=${d}` }; }
+  if (!isWeekend(d)) { const n = absOn(d).length; return { type: 'train', tag: '훈련', time: setting('훈련시간', '17:00'), title: '팀 훈련 (T.R)', sub: '현우스타디움' + (n ? ` · 불참 ${n}명` : ''), go: '달력 보기 ›', href: `#/cal?d=${d}` }; }
   const nx = events().filter(e => isMatch(e) && e.날짜 > d).sort((a, b) => a.날짜.localeCompare(b.날짜))[0];
-  return { type: 'off', tag: '쉬는 날', say: `${when}은 <b>쉬는 날</b>이에요. ${nx ? `다음 경기는 <b>${mdw(nx.날짜)}</b> ${esc(nx.상대 || '')}전이에요.` : '잡혀 있는 경기는 아직 없어요.'}`, go: '일정 추가 +', ghost: 1, href: `#/event-new?d=${d}` };
+  return { type: 'off', tag: '쉬는 날', time: '', title: '일정 없음', sub: nx ? `다음 경기 ${mdw(nx.날짜)} · ${diffDays(d, nx.날짜)}일 뒤` : '예정된 경기가 없어요', go: '일정 추가 +', ghost: 1, href: `#/event-new?d=${d}` };
 }
 /** 그날 체크리스트: 내 할 일 + 공문·엔트리·서류가 됐는지 */
 function dayTasks(d) {
@@ -116,8 +120,8 @@ R.home = () => {
     <div class="htop"><div><small>${+td.slice(5, 7)}월 ${+td.slice(8)}일 ${DOW[dow(td)]}요일</small><b>안녕하세요, ${esc(ME.이름)} 선생님</b></div><a class="hem" href="#/more" aria-label="메뉴"><img src="icon-192.png" alt=""></a></div>
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
     <div class="hstages" id="hstages">${days.map(d => { const x = stageOf(d); return `<a class="hstage t-${x.type}" href="${x.href}">
-      <div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}</span><p class="say">${x.say}</p><span class="go ${x.ghost ? 'ghost' : ''}">${x.go}</span></div>
-      <div class="figcol"><div class="pod"></div><div class="fig">${COACH}</div></div></a>`; }).join('')}</div>
+      <div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}</span><div class="inf">${x.time ? `<div class="t ${/^\d/.test(x.time) ? '' : 'txt'}">${esc(x.time)}</div>` : ''}<b class="${x.time ? '' : 'lg'}">${esc(x.title)}</b><small>${esc(x.sub)}</small></div><span class="go ${x.ghost ? 'ghost' : ''}">${x.go}</span></div>
+      <div class="figcol"><div class="pod"></div><div class="fig">${coach(x.sign)}</div></div></a>`; }).join('')}</div>
     <div id="htasks">${homeTasks(days[S.hd])}</div>
     <div class="hh" style="margin-top:18px"><b>공간</b></div>
     <div class="hworld">${tiles.map(t => `<a class="hw" href="${t[3]}" style="--c:${t[2]}"><div class="ic">${hi(t[0])}</div><div><b>${t[1]}</b><small>${esc(t[5])}</small></div>${t[4] ? `<u>${t[4]}</u>` : ''}</a>`).join('')}</div>

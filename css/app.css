@@ -157,3 +157,8 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .hstage.t-off{background:linear-gradient(180deg,#fbdcd7,#f8ece9)}.hstage.t-off .tag{color:#c23a2f;border-color:#c23a2f}.hstage.t-off .say b{color:#c23a2f}
 .hdays button.off:not(.on){background:#fbe3df}.hdays button.off:not(.on) b{color:#c23a2f}
 .hq .ck{color:#fff}a.hq em{color:var(--hsub)}a.hq em.hot{color:#e5484d}
+
+/* 홈: 정보형 일정 카드(말풍선 없음) */
+.hstage{min-height:210px}.hstage .msg{gap:0}.hstage .inf{margin-top:0}
+.hstage .t{margin-top:12px}.hstage .t.txt{margin-top:16px}.hstage .msg b.lg{margin-top:18px}
+.hstage.t-off .msg b.lg{color:#c23a2f}
