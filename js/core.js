@@ -219,7 +219,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* 공용 조각 */
-const ICON_BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e9c75a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const ICON_BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15171c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const bar = (title, back, label, right = '') => `<div class="top"><a class="back" href="${back}">${ICON_BACK}<span>${esc(label)}</span></a><span class="ttl">${esc(title)}</span><span class="rt">${right}</span></div>`;
 const btn = (label, k, v, cur, cls = '') => `<button type="button" class="b ${cls} ${String(cur) === String(v) ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${esc(v)}">${label}</button>`;
 const inp = (k, ph = '', extra = '') => `<input class="in" data-m="${k}" value="${esc(S[k] ?? '')}" placeholder="${esc(ph)}" ${extra}>`;

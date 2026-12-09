@@ -35,6 +35,7 @@ const HI = {
   team: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 2.7-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.3"/><path d="M16.5 13.5c2.2.2 3.6 1.5 4 4"/>',
   doc: '<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14 3.5V8h4M9 12.5h6M9 16h4"/>',
   goal: '<path d="M4 19V7h16v12"/><path d="M4 11h16M9.3 7v12M14.7 7v12M4 15h16"/>', play: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
   won: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 9.5l1.8 5.5 2.7-5 2.7 5 1.8-5.5M7 12h10"/>'
 };
 const hi = k => `<svg class="hi" viewBox="0 0 24 24">${HI[k]}</svg>`;
@@ -57,6 +58,19 @@ const coach = sign => `<svg viewBox="0 0 102 158" aria-hidden="true">${coachBody
 <circle cx="61" cy="66" r="5.5" fill="none" stroke="${CO.gd}" stroke-width="1.5"/><text x="61" y="68.3" text-anchor="middle" font-family="Bebas Neue" font-size="6" fill="${CO.gd}">HW</text>
 <g transform="rotate(-10 78 96)"><rect x="66" y="80" width="25" height="32" rx="3" fill="#fff" stroke="${CO.bk}" stroke-width="1.4"/><rect x="73" y="77.5" width="11" height="5" rx="2" fill="${CO.gd}"/><path d="M70 91h17M70 97h17" stroke="#c9ccd3" stroke-width="1.5"/><circle cx="73" cy="104" r="1.8" fill="#e5484d"/><circle cx="84" cy="103" r="1.8" fill="${CO.bk}"/><path d="M75 104l7-1" stroke="${CO.bk}" stroke-width="1" stroke-dasharray="2 1.5"/></g>
 <path d="M71 60l8 24" stroke="${CO.bk}" stroke-width="13" stroke-linecap="round"/><circle cx="80" cy="90" r="5" fill="${CO.sk}"/>`) + `${coachHead}</svg>`;
+/** 일정 없는 날: 침대에서 자는 막내 코치 */
+const COACH_SLEEP = `<svg viewBox="0 0 132 112" aria-hidden="true"><ellipse cx="66" cy="105" rx="60" ry="4.5" fill="#000" opacity=".12"/>
+<rect x="14" y="94" width="7" height="11" rx="2" fill="#2b2d34"/><rect x="112" y="94" width="7" height="11" rx="2" fill="#2b2d34"/>
+<rect x="6" y="36" width="9" height="62" rx="4" fill="${CO.bk}"/><rect x="118" y="60" width="8" height="38" rx="4" fill="${CO.bk}"/>
+<rect x="10" y="84" width="112" height="12" rx="4" fill="#2b2d34"/>
+<rect x="13" y="70" width="106" height="17" rx="6" fill="#fff" stroke="#d9d7d0" stroke-width="1.2"/>
+<rect x="17" y="58" width="34" height="16" rx="8" fill="#fff" stroke="#d9d7d0" stroke-width="1.2"/>
+<circle cx="36" cy="54" r="12.5" fill="${CO.sk}"/><path d="M23.5 55C22 44 29 40.5 36 40.5c5 0 9 2 11 5.5-8-1-16 2-23.5 9z" fill="${CO.bk}"/>
+<path d="M36 57.5q3 2 6 0" fill="none" stroke="#8a6a4c" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M46 66c10-13 30-16 44-10 12 5 22 6 28 12v12H46z" fill="${CO.bk}"/><path d="M46 70c12-3 50-3 72 0" fill="none" stroke="${CO.gd}" stroke-width="2.5"/>
+<path d="M46 66c2-5 6-8 11-9l-3 12z" fill="#fff" stroke="#d9d7d0" stroke-width="1"/>
+<path d="M2 34q1-9 8.5-9t8.5 9z" fill="${CO.bk}"/><path d="M2 34h17q5 .500 6 3H3z" fill="${CO.bk}"/><path d="M7 27.5q3.5-1.5 7 0" stroke="${CO.gd}" stroke-width="1.3" fill="none"/>
+<g fill="#c23a2f" font-weight="900" font-family="Bebas Neue,sans-serif"><text x="56" y="40" font-size="13" opacity=".9">Z</text><text x="68" y="27" font-size="17" opacity=".7">Z</text><text x="83" y="13" font-size="22" opacity=".5">Z</text></g></svg>`;
 const HOME_DAYS = 5;
 const dayTag = d => d === today() ? '오늘' : `${+d.slice(8)}일 ${DOW[dow(d)]}`;
 
@@ -121,7 +135,7 @@ R.home = () => {
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
     <div class="hstages" id="hstages">${days.map(d => { const x = stageOf(d); return `<a class="hstage t-${x.type}" href="${x.href}">
       <div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}</span><div class="inf">${x.time ? `<div class="t ${/^\d/.test(x.time) ? '' : 'txt'}">${esc(x.time)}</div>` : ''}<b class="${x.time ? '' : 'lg'}">${esc(x.title)}</b><small>${esc(x.sub)}</small></div><span class="go ${x.ghost ? 'ghost' : ''}">${x.go}</span></div>
-      <div class="figcol"><div class="pod"></div><div class="fig">${coach(x.sign)}</div></div></a>`; }).join('')}</div>
+      <div class="figcol"><div class="pod"></div><div class="fig">${x.type === 'off' ? COACH_SLEEP : coach(x.sign)}</div></div></a>`; }).join('')}</div>
     <div id="htasks">${homeTasks(days[S.hd])}</div>
     <div class="hh" style="margin-top:18px"><b>공간</b></div>
     <div class="hworld">${tiles.map(t => `<a class="hw" href="${t[3]}" style="--c:${t[2]}"><div class="ic">${hi(t[0])}</div><div><b>${t[1]}</b><small>${esc(t[5])}</small></div>${t[4] ? `<u>${t[4]}</u>` : ''}</a>`).join('')}</div>
@@ -153,16 +167,16 @@ R.more = () => {
   const wk = events().filter(e => e.날짜 <= addDays(ws, 6) && (e.종료일 || e.날짜) >= ws).length;
   const inj = absOn(td).filter(a => a.사유 === '부상').length;
   const menu = [
-    ['📅 월간일정', `이번 주 일정 ${wk}개`, '#/cal'], ['👥 선수단', `${ps.length}명${inj ? ' · 부상 ' + inj : ''}`, '#/players'],
-    ['▶ 경기 다시보기', `영상 ${T('영상').length}개`, '#/videos'], ['🏆 참가대회 서류', `신청 중 ${T('참가대회').filter(t => !tourClosed(t)).length}개`, '#/docs'],
-    ['💰 회비 · 수금', `${+m.slice(5)}월 ${ps.length - feeUnpaid(m)}/${ps.length}`, '#/fees'], ['🏟 풋살장 정산', `${f.pct}%${f.need > 0 ? ' · ' + won(f.need) + '원 더 필요' : ''}`, '#/futsal'],
-    ['☑ 할 일', `내 할 일 ${myTodos().length}개`, '#/todos'], ['📍 경기장 주소록', `${T('경기장').length}곳`, '#/venues']
+    ['cal', '월간일정', `이번 주 일정 ${wk}개`, '#/cal', '#1f8a4c'], ['team', '선수단', `${ps.length}명${inj ? ' · 부상 ' + inj : ''}`, '#/players', '#2f6fde'],
+    ['play', '경기 다시보기', `영상 ${T('영상').length}개`, '#/videos', '#d1445a'], ['doc', '참가대회 서류', `신청 중 ${T('참가대회').filter(t => !tourClosed(t)).length}개`, '#/docs', '#c77a12'],
+    ['won', '회비 · 수금', `${+m.slice(5)}월 ${ps.length - feeUnpaid(m)}/${ps.length}`, '#/fees', '#0e8f9c'], ['goal', '풋살장 정산', `${f.pct}%${f.need > 0 ? ' · ' + won(f.need) + '원 더 필요' : ''}`, '#/futsal', '#7a45c9'],
+    ['check', '할 일', `내 할 일 ${myTodos().length}개`, '#/todos', '#15171c'], ['pin', '경기장 주소록', `${T('경기장').length}곳`, '#/venues', '#6f727b']
   ];
   return bar('메뉴', '#/', '홈') + `<div class="pg">
-    ${menu.map(([t, s, h]) => `<a class="li" href="${h}" style="padding:15px 14px"><span class="f1" style="font-size:15px;font-weight:800">${t}</span><span class="s">${esc(s)} ›</span></a>`).join('')}
+    ${menu.map(([k, t, s, h, c]) => `<a class="li" href="${h}"><span class="mic" style="--c:${c}">${hi(k)}</span><span class="f1" style="font-size:15px;font-weight:700">${t}</span><span class="s">${esc(s)} ›</span></a>`).join('')}
     <div class="card" style="margin-top:6px"><span class="h">내 정보</span><span style="font-size:15px;font-weight:800">${esc(ME.이름)} 선생님 · ${esc(ME.역할)}</span>
       <span class="s">마지막 동기화 ${esc(lastLoad || '-')}${OUT.length ? ` · 저장 대기 ${OUT.length}건` : ''}${pushState() === 'on' ? ' · 알림 켜짐' : ''}</span>
-      ${pushState() === 'off' ? '<button class="b gold" data-a="pushOn">🔔 이 폰으로 알림 받기</button><span class="hint">알림은 한 사람당 기기 한 대만 받아요. 여기서 켜면 전에 쓰던 앱 쪽 알림은 꺼져요.</span>' : ''}
+      ${pushState() === 'off' ? '<button class="b gold" data-a="pushOn">이 폰으로 알림 받기</button><span class="hint">알림은 한 사람당 기기 한 대만 받아요. 여기서 켜면 전에 쓰던 앱 쪽 알림은 꺼져요.</span>' : ''}
       <div class="g2">${API ? '<button class="b sm" data-a="refresh">↻ 새로고침</button>' : '<button class="b sm" data-a="resetDemo">↺ 처음 자료로</button>'}<button class="b sm dan" data-a="logout">로그아웃</button></div></div>
     <span class="hint" style="text-align:center">FC현우 스태프 v3.0 · ${API ? '데이터는 구글 시트에 저장돼요' : '체험 모드 · 이 기기에만 저장돼요'}</span>
   </div>`;
