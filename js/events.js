@@ -109,7 +109,69 @@ function eventForm(r, e) {
     <label class="col"><span class="q">메모 (안 써도 돼요)</span>${inp('memo', '예) 학교 버스 15:20 출발')}</label>
     <button class="b pri" data-a="evSave" data-id="${e ? e.id : ''}">${esc(label)} 저장하기</button></div>`;
 }
-R['event-new'] = r => eventForm(r, null);
+/* ── 경기 추가: 한 화면에 한 가지씩 순서대로 ── */
+const WZ = ['어떤 경기예요?', '어느 학년이 뛰나요?', '상대팀은 어디예요?', '언제 하나요?', '몇 시에 시작해요?', '어디서 하나요?', '이대로 저장할까요?'];
+const topN = (arr, n) => { const c = {}; arr.filter(Boolean).forEach(v => { c[v] = (c[v] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, n); };
+function matchWizard(r) {
+  init({ step: 1, type: '경기', kind: '', opp: '', date: r.q.d || '', end: '', ko: '', meet: '', meetManual: false, meetAt: '', venue: '', addr: '', gr: '', gm: 'Y', memo: '', tour: '', round: '' });
+  const st = S.step, td = today(), grs = (S.gr || '').split(',').filter(Boolean), past = T('일정').filter(e => isMatch(e));
+  const meet = S.meetManual ? S.meet : minusMin(S.ko, 70);
+  const opt = (label, k, v, sub = '') => `<button class="b wzo ${String(S[k]) === String(v) ? 'pick' : ''}" data-a="wzPick" data-k="${k}" data-v="${esc(v)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  const next = (label = '다음') => `<button class="b pri" data-a="wzNext">${label}</button>`;
+  const sum = [[1, S.kind === '대회' ? (S.tour || '대회') : S.kind], [2, S.gr ? gl(S.gr) : ''], [3, S.opp ? 'vs ' + S.opp : ''], [4, S.date ? mdw(S.date) : ''], [5, S.ko], [6, S.venue]].filter(x => x[0] < st && x[1]);
+  let body = '';
+  if (st === 1) body = `<div class="g2">${[['저학년리그', '1·2학년 리그'], ['고학년리그', '3학년 리그'], ['연습경기', '친선 · 자체'], ['대회', '토너먼트 · 컵']].map(([k, d]) => opt(k, 'kind', k, d)).join('')}</div>
+    ${S.kind === '대회' ? `<div class="col" style="margin-top:6px"><span class="q">대회 이름</span><input class="in" data-m="tour" list="tours" value="${esc(S.tour)}" placeholder="예) 왕중왕전"><datalist id="tours">${topN(T('참가대회').map(t => t.대회명).concat(past.map(x => x.대회명)), 30).map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+      <span class="q">라운드 (안 써도 돼요)</span>${inp('round', '예) 16강, 조별 1차전')}</div>${next()}` : ''}`;
+  else if (st === 2) body = `<div class="g2">${['1', '2', '3', '신입생'].map(g => `<button class="b wzo ${grs.includes(g) ? 'on' : ''}" data-a="grTog" data-g="${g}">${g === '신입생' ? g : g + '학년'}${grs.includes(g) ? ' ✓' : ''}</button>`).join('')}</div><span class="hint">여러 학년이면 모두 눌러 주세요</span>${next()}`;
+  else if (st === 3) { const rec = topN(past.filter(e => e.종류 === S.kind).map(e => e.상대).concat(past.map(e => e.상대)), 8);
+    body = `${inp('opp', '상대팀 이름', 'style="height:58px;font-size:20px;font-weight:700" id="wzopp" autocomplete="off"')}
+      ${rec.length ? `<span class="hint">자주 만난 팀 — 누르면 바로 들어가요</span><div class="row" style="flex-wrap:wrap;gap:6px">${rec.map(o => `<button class="b xsm" style="height:38px;font-size:13px" data-a="wzPick" data-k="opp" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}${next()}`; }
+  else if (st === 4) body = `<div class="g2">${[...Array(8)].map((_, i) => { const d = addDays(td, i); return opt(`${i === 0 ? '오늘' : i === 1 ? '내일' : DOW[dow(d)] + '요일'}`, 'date', d, md(d) + (isWeekend(d) ? ' · 주말' : '')); }).join('')}</div>
+    <span class="b" style="padding:0;overflow:hidden;position:relative;height:54px">${S.date && diffDays(td, S.date) > 7 ? mdw(S.date) + ' (바꾸기)' : '다른 날짜 고르기'}<input type="date" data-c="wzDate" value="${esc(S.date)}" min="${td}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></span>`;
+  else if (st === 5) { const times = topN(past.filter(e => e.종류 === S.kind && e.킥오프 >= '07:00' && e.킥오프 <= '21:00').map(e => e.킥오프), 6).sort();
+    body = `<input class="in" type="time" data-m="ko" data-c="rerender" value="${esc(S.ko)}" style="height:68px;font-size:30px;font-weight:900;text-align:center">
+      ${times.length ? `<span class="hint">자주 쓰는 시간</span><div class="g3">${times.map(t => `<button class="b sm ${S.ko === t ? 'pick' : ''}" data-a="set" data-k="ko" data-v="${t}">${t}</button>`).join('')}</div>` : ''}
+      ${S.ko ? `<div class="li"><span class="f1">집합 <b style="font-size:17px">${esc(meet || '-')}</b> <span class="s">${S.meetManual ? '(직접 입력)' : '(킥오프 1시간 10분 전)'}</span></span>${S.meetManual ? `<input class="in" type="time" data-m="meet" data-c="rerender" value="${esc(S.meet)}" style="width:120px;height:40px"><button class="b xsm" data-a="set" data-k="meetManual" data-v="">자동</button>` : `<button class="b xsm" data-a="meetManual">바꾸기</button>`}</div>` : ''}${next()}`; }
+  else if (st === 6) { const pre = VENUE_PRESET(S.kind), book = T('경기장').filter(v => !pre.includes(v.이름));
+    body = `<div class="col">${pre.map(v => `<button class="b wzo row2 ${S.venue === v ? 'pick' : ''}" data-a="wzVenue" data-v="${esc(v)}">${esc(v)}</button>`).join('')}
+      ${book.map(v => `<button class="b wzo row2 ${S.venue === v.이름 ? 'pick' : ''}" data-a="wzVenue" data-v="${esc(v.이름)}">${esc(v.이름)}<small>${esc(v.주소)}</small></button>`).join('')}</div>
+      <span class="q" style="margin-top:6px">목록에 없으면 직접 적기</span>${inp('venue', '경기장 이름')}${inp('addr', '주소 (공문·지도에 쓰여요)')}${next()}`; }
+  else { const wk = S.date && !isWeekend(S.date), rows = [[1, '경기', S.kind === '대회' ? `대회 · ${S.tour}${S.round ? ' ' + S.round : ''}` : S.kind], [2, '학년', gl(S.gr)], [3, '상대', S.opp], [4, '날짜', mdw(S.date)], [5, '시간', `킥오프 ${S.ko} · 집합 ${meet}`], [6, '경기장', S.venue || '미정']];
+    body = `<div class="card" style="gap:0;padding:4px 16px">${rows.map(([n, k, v]) => `<button class="wzr" data-a="wzGo" data-s="${n}"><span class="s">${k}</span><b class="f1">${esc(v)}</b><span class="s">고치기 ›</span></button>`).join('')}</div>
+      ${wk ? `<div class="note row"><div class="f1 col" style="gap:2px"><b>${S.gm === 'Y' ? '평일 경기라 학교 공문이 필요해요' : '공문 없이 저장해요'}</b><span class="s">${S.gm === 'Y' ? '저장하면 저녁 예약 작업이 공문을 준비해요.' : '공문이 필요하면 옆을 다시 눌러주세요.'}</span></div><button class="b sm ${S.gm === 'N' ? 'on' : ''}" data-a="set" data-k="gm" data-v="${S.gm === 'Y' ? 'N' : 'Y'}" style="font-size:12px">공문 불필요${S.gm === 'N' ? ' ✓' : ''}</button></div>` : '<span class="hint">주말 경기라 공문은 불필요로 저장돼요</span>'}
+      <label class="col"><span class="q">집합 장소 (안 써도 돼요 · 비우면 경기장)</span>${inp('meetAt', '예) 현우스타디움')}</label>
+      <label class="col"><span class="q">메모 (안 써도 돼요)</span>${inp('memo', '예) 학교 버스 15:20 출발')}</label>
+      <button class="b pri" data-a="evSave" data-id="">저장하기</button>`; }
+  return `<div class="top"><a class="back" data-a="wzBack">${ICON_BACK}<span>${st === 1 ? '취소' : '이전'}</span></a><span class="ttl">경기 추가</span><span class="rt"><span class="s" style="padding-right:8px;font-weight:700">${st} / ${WZ.length}</span></span></div>
+  <div class="pg wz"><div class="wzbar">${WZ.map((_, i) => `<i class="${i < st ? 'on' : ''}"></i>`).join('')}</div>
+    ${sum.length ? `<div class="row" style="flex-wrap:wrap;gap:5px">${sum.map(([n, v]) => `<button class="wzc" data-a="wzGo" data-s="${n}">${esc(v)}</button>`).join('')}</div>` : ''}
+    <h2 class="wzq">${WZ[st - 1]}</h2>${body}
+    ${st === 1 ? `<a class="hint" href="#/event-new?t=etc${r.q.d ? '&d=' + r.q.d : ''}" style="text-align:center;padding:14px 0">경기가 아닌 일정(스태프 일정 · 훈련 변동 · 대회 기간) 추가 ›</a>` : ''}</div>`;
+}
+const wzStep = n => { S.step = n; render(); window.scrollTo(0, 0); if (n === 3) { const el = $('#wzopp'); if (el && !S.opp) el.focus(); } };
+/** 지금 단계에서 빠진 것이 있으면 알려 주고 false */
+function wzCheck() {
+  const st = S.step;
+  if (st === 1 && !S.kind) return toast('경기 종류를 골라 주세요'), false;
+  if (st === 1 && S.kind === '대회' && !(S.tour || '').trim()) return toast('대회 이름을 적어 주세요'), false;
+  if (st === 2 && !S.gr) return toast('학년을 하나 이상 골라 주세요'), false;
+  if (st === 3 && !(S.opp || '').trim()) return toast('상대팀을 적어 주세요'), false;
+  if (st === 4 && !S.date) return toast('날짜를 골라 주세요'), false;
+  if (st === 5 && !S.ko) return toast('시작 시간을 넣어 주세요'), false;
+  return true;
+}
+A.wzNext = () => { if (wzCheck()) wzStep(S.step + 1); };
+A.wzBack = () => { if (S.step > 1) wzStep(S.step - 1); else history.back(); };
+A.wzGo = d => wzStep(+d.s);
+A.wzPick = d => {
+  S[d.k] = d.v;
+  if (d.k === 'kind') { if (d.v === '저학년리그' && !S.gr) S.gr = '1,2'; if (d.v === '고학년리그' && !S.gr) S.gr = '3'; if (d.v === '대회') return render(); }
+  wzStep(S.step + 1);
+};
+A.wzDate = (d, el) => { if (el.value) { S.date = el.value; wzStep(S.step + 1); } };
+A.wzVenue = d => { S.venue = d.v; const v = T('경기장').find(x => x.이름 === d.v); S.addr = v ? v.주소 : ''; wzStep(S.step + 1); };
+R['event-new'] = r => r.q.t === 'etc' ? eventForm(r, null) : matchWizard(r);
 R['event-edit'] = r => eventForm(r, byId('일정', r.a[0]));
 A.meetManual = () => { S.meet = minusMin(S.ko, 70); S.meetManual = true; render(); };
 A.venuePick = d => { S.venue = d.v; const v = T('경기장').find(x => x.이름 === d.v); S.addr = v ? v.주소 : S.addr; render(); };

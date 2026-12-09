@@ -202,3 +202,15 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .sync{background:var(--ink);border-radius:10px;font-weight:700}
 .mic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 12%,transparent);color:var(--c)}
 .hstage.t-off .figcol{flex-basis:136px}.hstage.t-off .pod{display:none}.hstage.t-off .fig{width:136px;height:116px;right:-2px;bottom:-2px}
+
+/* 경기 추가: 단계별 */
+.wz{gap:14px;padding-top:4px}
+.wzbar{display:flex;gap:5px}.wzbar i{flex:1;height:4px;border-radius:2px;background:var(--line2)}.wzbar i.on{background:var(--ink)}
+.wzq{margin:10px 2px 2px;font-size:24px;font-weight:900;letter-spacing:-.6px;line-height:1.25}
+.wzo{height:76px;flex-direction:column;gap:2px;font-size:17px;font-weight:700;border-radius:18px;background:#fff;box-shadow:var(--sh2);border-color:transparent}
+.wzo small{font-size:11.5px;font-weight:500;color:var(--mut)}
+.wzo.pick{border-color:var(--ink)}.wzo.on small{color:#ffffffaa}
+.wzo.row2{height:auto;min-height:58px;padding:10px 16px;align-items:flex-start;text-align:left;font-size:15.5px}
+.wzc{border:0;background:#fff;box-shadow:var(--sh2);border-radius:14px;font-size:12px;font-weight:700;padding:5px 11px;color:var(--ink)}
+.wzr{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:13px 0;text-align:left;font-size:15px}.wzr:first-child{border-top:0}
+.wzr .s:first-child{width:44px;flex:none}
