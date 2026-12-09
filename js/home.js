@@ -1,6 +1,6 @@
 'use strict';
 /* ───────── 홈 · 메뉴 ───────── */
-const EMBLEM = '<img src="icon.svg" alt="FC현우 엠블럼" style="width:38px;height:38px;border-radius:8px">';
+const EMBLEM = '<img src="icon-192.png" alt="FC현우 엠블럼" style="width:44px;height:44px">';
 const weekStart = d => addDays(d, -((dow(d) + 6) % 7));   // 월요일
 const curMonth = () => today().slice(0, 7);
 
