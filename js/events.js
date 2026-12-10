@@ -259,43 +259,86 @@ const FM = {
   '4-2-3-1': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.36, .56], [.64, .56], [.2, .34], [.5, .34], [.8, .34], [.5, .12]],
   '4-1-4-1': [[.5, .92], [.2, .74], [.4, .74], [.6, .74], [.8, .74], [.5, .533], [.2, .327], [.4, .327], [.6, .327], [.8, .327], [.5, .12]]
 };
+/* 엔트리: 한 화면에 한 가지씩 순서대로 */
+const enGr = e => { const a = (e.학년 || '1,2,3').split(','), g = ['3', '2', '1'].filter(x => a.includes(x)); return g.length ? g : ['3', '2', '1']; };
+const enSteps = e => { const egr = enGr(e); return isOfficial(e) ? ['fm', 'st', 'sub', 'ok'] : [...egr.map(g => 'g' + g), ...(egr.length < 3 ? ['etc'] : []), 'ok']; };
+const lineOf = y => y > .85 ? '골키퍼' : y > .65 ? '수비수' : y < .25 ? '공격수' : '미드필더';
+const enNextEmpty = from => { const n = S.st.length; for (let k = 1; k <= n; k++) { const i = (from + k) % n; if (!S.st[i]) return i; } return -1; };
 R.entry = r => {
   const e = byId('일정', r.a[0]); if (!e) return R.home();
-  const en = entryOf(e.id), off = isOfficial(e), NS = +setting('엔트리_선발', 11), NB = +setting('엔트리_후보', 12), egr = (e.학년 || '1,2,3').split(',').filter(g => /^\d$/.test(g));
-  init(() => ({ fm: en && FM[en.포메이션] ? en.포메이션 : '4-1-4-1', st: en ? [...J(en.선발), ...Array(NS).fill('')].slice(0, NS) : Array(NS).fill(''), sub: en ? J(en.후보) : [], go: en ? J(en.데려갈선수) : [], g: egr.slice(-1)[0] || '3', dirty: false }));
-  const head = `<div class="col" style="gap:2px"><span class="big">${mdw(e.날짜)} ${esc(evTitle(e))}</span><span class="s">${gl(e.학년)} · ${off ? `리그/대회 경기는 선발 ${NS} + 후보 ${NB}` : '연습경기는 선발/후보 없이 데려갈 선수만 체크'}</span></div>`;
-  const gtabs = `<div class="tabs">${['3', '2', '1'].map(g => `<button class="b sm ${S.g === g ? 'on' : ''}" data-a="set" data-k="g" data-v="${g}">${g}학년${egr.includes(g) ? '' : ' ↑'}</button>`).join('')}</div>`;
-  const absent = absOn(e.날짜), absTxt = absent.length ? `<div class="note" style="background:var(--redbg);border-color:#f0c9c4"><b class="red">이날 불참:</b> ${absent.map(a => `${esc(pName(a.선수id))}(${esc(a.사유)})`).join(' · ')}</div>` : '';
-  const save = `<button class="b pri" data-a="entrySave">저장</button>`, topbar = bar(hasResult(e) ? '출전 명단' : off ? '출전 명단' : '데려갈 선수', `#/event/${e.id}`, '경기', `<button class="act" data-a="entrySave">저장</button>`);
-  if (!off) {
-    const list = players(S.g), all = list.every(p => S.go.includes(p.id));
-    return topbar + `<div class="pg">${head}<div class="sb" style="align-items:center"><span>체크한 선수 <b style="font-size:18px">${S.go.length}</b>명</span><button class="b xsm ${all ? 'on' : ''}" data-a="goAll">${S.g}학년 전체 ${all ? '해제' : '선택'}</button></div>${gtabs}
-      ${list.map(p => { const on = S.go.includes(p.id), a = absOf(p.id, e.날짜); return `<button class="li" data-a="goTog" data-id="${p.id}" style="text-align:left;${a ? 'opacity:.6' : ''}"><span class="chk ${on ? 'on' : ''}">✓</span><span class="no">${esc(p.배번)}</span><b class="f1">${esc(p.이름)}</b><span class="s">${esc(p.포지션)}</span>${a ? absPill(a) : ''}</button>`; }).join('')}
-      <span class="hint">불참 등록된 선수는 빨간 표시 · 다른 학년 탭에서 올려뛰기 선수도 체크 가능</span>${absTxt}${save}</div>`;
+  const en = entryOf(e.id), off = isOfficial(e), NS = +setting('엔트리_선발', 11), NB = +setting('엔트리_후보', 12), egr = enGr(e), steps = enSteps(e);
+  init(() => { const st = en ? [...J(en.선발), ...Array(NS).fill('')].slice(0, NS) : Array(NS).fill(''); return { step: en ? steps.length : 1, fm: en ? (FM[en.포메이션] ? en.포메이션 : '4-1-4-1') : '', st, cur: Math.max(0, st.findIndex(x => !x)), sub: en ? J(en.후보) : [], go: en ? J(en.데려갈선수) : [], g: egr[0] }; });
+  const k = steps[S.step - 1], title = off ? '출전 명단' : '데려갈 선수', next = (label = '다음') => `<button class="b pri" data-a="enNext">${label}</button>`;
+  const absent = absOn(e.날짜), picked = off ? [...S.st.filter(Boolean), ...S.sub] : S.go, bad = absent.filter(a => picked.includes(a.선수id));
+  const gtabs = gs => `<div class="tabs">${gs.map(g => `<button class="b sm ${S.g === g ? 'on' : ''}" data-a="set" data-k="g" data-v="${g}">${g}학년${egr.includes(g) ? '' : ' ↑'}</button>`).join('')}</div>`;
+  const gOrder = [...egr, ...['3', '2', '1'].filter(g => !egr.includes(g))];
+  const cell = (p, a, on, sub = '') => { const ab = absOf(p.id, e.날짜); return `<button class="b enp ${on ? 'on' : ''}" data-a="${a}" data-id="${p.id}" style="${ab ? 'opacity:.55' : ''}"><span><b>${esc(p.배번)}</b> ${esc(p.이름)}</span><small class="${ab ? 'red' : ''}">${ab ? esc(ab.사유) : esc(sub || p.포지션)}</small></button>`; };
+  const pitch = ro => `<div class="pitch pw">${FM[S.fm].map(([x, y], i) => { const p = byId('선수', S.st[i]); return `<button class="slot ${i === 0 ? 'gk' : ''} ${p ? '' : 'emp'} ${!ro && S.cur === i ? 'cur' : ''}" style="left:${x * 100}%;top:${y * 100}%" data-a="enCur" data-i="${i}"><span class="c">${p ? esc(p.배번) : '+'}</span><span class="n">${p ? esc(p.이름) : i === 0 ? 'GK' : ''}</span></button>`; }).join('')}</div>`;
+  const checks = g => players(g).map(p => { const on = S.go.includes(p.id), a = absOf(p.id, e.날짜); return `<button class="li" data-a="goTog" data-id="${p.id}" style="text-align:left;${a ? 'opacity:.6' : ''}"><span class="chk ${on ? 'on' : ''}">✓</span><span class="no">${esc(p.배번)}</span><b class="f1">${esc(p.이름)}</b><span class="s">${esc(p.포지션)}</span>${a ? absPill(a) : ''}</button>`; }).join('');
+  const badNote = bad.length ? `<div class="note" style="background:var(--redbg);border-color:#f0c9c4"><b class="red">이날 불참으로 올라온 선수가 명단에 있어요</b><br>${bad.map(a => `${esc(pName(a.선수id))}(${esc(a.사유)})`).join(' · ')}</div>` : '';
+  let q = '', body = '';
+  if (k === 'fm') { q = '포메이션은 뭐예요?'; body = `<div class="g2">${Object.keys(FM).map(f => `<button class="b wzo ${S.fm === f ? 'pick' : ''}" data-a="enFm" data-v="${f}">${f}</button>`).join('')}</div>`; }
+  else if (k === 'st') {
+    const n = S.st.filter(Boolean).length, i = S.cur, cp = i >= 0 ? byId('선수', S.st[i]) : null, pts = FM[S.fm];
+    let list = i >= 0 ? players(S.g).filter(p => !S.st.includes(p.id)) : []; if (i === 0) list = list.sort((a, b) => (b.포지션 === 'GK') - (a.포지션 === 'GK'));
+    q = `선발 ${NS}명을 골라 주세요`;
+    body = `${pitch(false)}<div class="sb" style="align-items:center"><b style="font-size:17px">${i < 0 ? `선발 ${n}명 다 넣었어요 ✓` : `${lineOf(pts[i][1])} 자리${cp ? ` · 지금 ${esc(cp.이름)}` : '에 누구를 넣을까요?'}`}</b><span class="s">선발 <b>${n}/${NS}</b></span></div>
+      ${i < 0 ? '<span class="hint">바꾸고 싶은 자리가 있으면 운동장에서 그 동그라미를 눌러 주세요</span>' : `${cp ? `<button class="b dan sm" data-a="enPut" data-id="">${esc(cp.이름)} 빼고 비우기</button>` : ''}${gtabs(gOrder)}<div class="g3">${list.map(p => cell(p, 'enPut', false, p.포지션 + (S.sub.includes(p.id) ? ' · 후보' : ''))).join('') || '<span class="s">이 학년은 모두 선발이에요</span>'}</div>
+      <span class="hint">노랗게 빛나는 자리에 들어가요 · 선수를 누르면 다음 빈 자리로 넘어가요</span>`}${next()}`;
+  } else if (k === 'sub') {
+    const list = players(S.g).filter(p => !S.st.includes(p.id));
+    q = '후보는 누구예요?';
+    body = `<div class="sb" style="align-items:center"><span>고른 후보 <b style="font-size:18px">${S.sub.length}</b> / ${NB}명</span><span class="xs">선발 선수는 안 보여요</span></div>${gtabs(gOrder)}
+      <div class="g3">${list.map(p => cell(p, 'subTog', S.sub.includes(p.id))).join('') || '<span class="s">이 학년은 모두 선발이에요</span>'}</div>${next(S.sub.length ? '다음' : '후보 없이 다음')}`;
+  } else if (k[0] === 'g') {
+    const g = k[1], list = players(g), cnt = list.filter(p => S.go.includes(p.id)).length, all = list.length && cnt === list.length;
+    q = `${g}학년은 누가 가나요?`;
+    body = `<div class="sb" style="align-items:center"><span>${g}학년 <b style="font-size:18px">${cnt}</b> / ${list.length}명</span><button class="b xsm ${all ? 'on' : ''}" data-a="goAll" data-g="${g}">${g}학년 전체 ${all ? '해제' : '선택'}</button></div>
+      ${checks(g) || '<span class="s">이 학년 선수가 없어요</span>'}${next()}`;
+  } else if (k === 'etc') {
+    const others = ['3', '2', '1'].filter(g => !egr.includes(g)), cnt = others.reduce((n, g) => n + players(g).filter(p => S.go.includes(p.id)).length, 0);
+    q = '다른 학년에서 같이 가는 선수가 있나요?';
+    body = `<span class="hint">올려 뛰거나 내려 뛰는 선수만 체크해 주세요 · 없으면 그냥 넘어가면 돼요</span>${others.map(g => `<span class="sec">${g}학년</span>${checks(g)}`).join('')}${next(cnt ? `${cnt}명 더 · 다음` : '없어요 · 다음')}`;
+  } else {
+    q = '이대로 저장할까요?';
+    const names = ids => ids.map(pName).map(esc).join(' · ');
+    if (off) { const n = S.st.filter(Boolean).length;
+      body = `<div class="card" style="gap:0;padding:4px 16px"><button class="wzr" data-a="enGo" data-s="1"><span class="s">포메이션</span><b class="f1">${S.fm}</b><span class="s">고치기 ›</span></button>
+        <button class="wzr" data-a="enGo" data-s="2"><span class="s">선발</span><b class="f1 ${n < NS ? 'red' : ''}">${n} / ${NS}명${n < NS ? ' · 빈 자리 있음' : ''}</b><span class="s">고치기 ›</span></button>
+        <button class="wzr" data-a="enGo" data-s="3"><span class="s">후보</span><span class="f1 col" style="gap:2px"><b>${S.sub.length}명</b>${S.sub.length ? `<span class="s" style="width:auto">${names(S.sub)}</span>` : ''}</span><span class="s">고치기 ›</span></button></div>
+        ${pitch(true)}<span class="hint">운동장의 동그라미를 눌러도 그 자리를 고칠 수 있어요</span>`;
+    } else {
+      const rows = ['3', '2', '1'].map(g => [g, players(g).filter(p => S.go.includes(p.id)).map(p => p.id)]).filter(([g, ids]) => egr.includes(g) || ids.length);
+      body = `<div class="li"><span class="f1">데려갈 선수 <b style="font-size:20px">${S.go.length}</b>명</span></div>
+        <div class="card" style="gap:0;padding:4px 16px">${rows.map(([g, ids]) => `<button class="wzr" data-a="enGo" data-s="${steps.indexOf(egr.includes(g) ? 'g' + g : 'etc') + 1}"><span class="s">${g}학년</span><span class="f1 col" style="gap:2px"><b>${ids.length}명${egr.includes(g) ? '' : ' (다른 학년)'}</b>${ids.length ? `<span class="s" style="width:auto">${names(ids)}</span>` : ''}</span><span class="s">고치기 ›</span></button>`).join('')}</div>`;
+    }
+    body += `${badNote}<button class="b pri" data-a="entrySave">저장하기</button>`;
   }
-  const pts = FM[S.fm], subList = players(S.g).filter(p => !S.st.includes(p.id));
-  return topbar + `<div class="pg">${head}<span class="q">포메이션</span><div class="tabs">${Object.keys(FM).map(f => `<button class="b sm ${S.fm === f ? 'on' : ''}" data-a="set" data-k="fm" data-v="${f}">${f}</button>`).join('')}</div>
-    <div class="pitch">${pts.map(([x, y], i) => { const p = byId('선수', S.st[i]); return `<button class="slot ${i === 0 ? 'gk' : ''} ${p ? '' : 'emp'}" style="left:${x * 100}%;top:${y * 100}%" data-a="sheet" data-s="slot" data-k="slot" data-v="${i}"><span class="c">${p ? esc(p.배번) : '+'}</span><span class="n">${p ? esc(p.이름) : i === 0 ? 'GK' : ''}</span></button>`; }).join('')}</div>
-    <span class="s">동그라미를 누르면 그 자리에 넣을 선수 목록이 떠요 · 선발 <b>${S.st.filter(Boolean).length}/${NS}</b></span>
-    <div class="sb"><span class="q">후보 ${S.sub.length}/${NB}</span><span class="xs">선발에 들어간 선수는 안 보여요</span></div>${gtabs}
-    <div class="g3">${subList.map(p => { const on = S.sub.includes(p.id), a = absOf(p.id, e.날짜); return `<button class="b ${on ? 'on' : ''}" data-a="subTog" data-id="${p.id}" style="height:52px;flex-direction:column;gap:0;font-size:13px;${a ? 'opacity:.55' : ''}"><span><span style="color:${on ? 'var(--gold)' : 'var(--navy)'};font-weight:900">${esc(p.배번)}</span> ${esc(p.이름)}</span>${a ? `<span style="font-size:9px;color:${on ? '#fff' : 'var(--red)'}">${esc(a.사유)}</span>` : ''}</button>`; }).join('') || '<span class="s">이 학년은 모두 선발이에요</span>'}</div>
-    ${absTxt}${save}</div>`;
+  return `<div class="top"><a class="back" data-a="enBack">${ICON_BACK}<span>${S.step === 1 ? '취소' : '이전'}</span></a><span class="ttl">${title}</span><span class="rt"><span class="s" style="padding-right:8px;font-weight:700">${S.step} / ${steps.length}</span></span></div>
+    <div class="pg wz"><div class="wzbar">${steps.map((_, i) => `<i class="${i < S.step ? 'on' : ''}"></i>`).join('')}</div>
+    <span class="s" style="font-weight:700">${mdw(e.날짜)} ${esc(evTitle(e))} · ${gl(e.학년)}</span><h2 class="wzq" style="margin-top:0">${q}</h2>${body}</div>`;
 };
-SH.slot = r => {
-  const e = byId('일정', r.a[0]), i = +S.slot, cur = S.st[i], egr = (e.학년 || '1,2,3').split(',');
-  const order = [...['3', '2', '1'].filter(g => egr.includes(g)), ...['3', '2', '1'].filter(g => !egr.includes(g))];
-  const row = p => { const a = absOf(p.id, e.날짜), sub = S.sub.includes(p.id); return `<button class="b" data-a="slotPut" data-id="${p.id}" style="height:52px;flex-direction:column;gap:0;font-size:13px;${a ? 'opacity:.55' : ''}"><span><b class="navy">${esc(p.배번)}</b> ${esc(p.이름)}</span><span style="font-size:9px;color:${a ? 'var(--red)' : 'var(--mut)'}">${a ? esc(a.사유) : esc(p.포지션) + (sub ? ' · 후보' : '')}</span></button>`; };
-  return `<div class="sb"><span class="big">${i === 0 ? 'GK' : (i + 1) + '번'} 자리에 넣을 선수</span><button class="b xsm" data-a="closeSheet">닫기 ✕</button></div>
-    ${cur ? `<button class="b dan" data-a="slotPut" data-id="">${esc(pName(cur))} 빼고 비우기</button>` : ''}
-    ${order.map(g => { let ps = players(g).filter(p => !S.st.includes(p.id)); if (i === 0) ps = ps.sort((a, b) => (b.포지션 === 'GK') - (a.포지션 === 'GK')); return ps.length ? `<span class="sec">${g}학년${egr.includes(g) ? '' : ' (올려/내려뛰기)'}</span><div class="g3">${ps.map(row).join('')}</div>` : ''; }).join('')}`;
+const enStep = n => { S.step = n; render(); window.scrollTo(0, 0); };
+A.enGo = d => { const e = byId('일정', parse().a[0]), k = enSteps(e)[+d.s - 1]; if (k && k[0] === 'g') S.g = k[1]; if (k === 'st' || k === 'sub') S.g = enGr(e)[0]; if (k === 'st' && !S.st[S.cur]) S.cur = Math.max(0, S.st.findIndex(x => !x)); enStep(+d.s); };
+A.enNext = () => {
+  const e = byId('일정', parse().a[0]), steps = enSteps(e), k = steps[S.step - 1], NS = S.st.length, n = S.st.filter(Boolean).length;
+  if (k === 'fm' && !S.fm) return toast('포메이션을 골라 주세요');
+  if (k === 'st' && n < NS && !confirm(`선발이 ${n}/${NS}명이에요. 빈 자리를 두고 넘어갈까요?`)) return;
+  if (k[0] === 'g' && !players(k[1]).some(p => S.go.includes(p.id)) && !confirm(`${k[1]}학년에서 고른 선수가 없어요. 그대로 넘어갈까요?`)) return;
+  A.enGo({ s: S.step + 1 });
 };
-A.slotPut = d => { S.st[+S.slot] = d.id; S.sub = S.sub.filter(x => x !== d.id); S.sheet = null; render(); };
+A.enBack = () => { const e = byId('일정', parse().a[0]); if (S.step > 1) A.enGo({ s: S.step - 1 }); else location.hash = `#/event/${e.id}`; };
+A.enFm = d => { S.fm = d.v; A.enGo({ s: 2 }); };
+A.enCur = d => { const e = byId('일정', parse().a[0]); S.cur = +d.i; if (enSteps(e)[S.step - 1] !== 'st') return A.enGo({ s: 2 }); render(); };
+A.enPut = d => { if (S.cur < 0) return; S.st[S.cur] = d.id; S.sub = S.sub.filter(x => x !== d.id); if (d.id) S.cur = enNextEmpty(S.cur); render(); };
 A.subTog = d => { const NB = +setting('엔트리_후보', 12); if (S.sub.includes(d.id)) S.sub = S.sub.filter(x => x !== d.id); else if (S.sub.length >= NB) return toast(`후보는 ${NB}명까지예요`); else S.sub.push(d.id); render(); };
 A.goTog = d => { S.go = S.go.includes(d.id) ? S.go.filter(x => x !== d.id) : [...S.go, d.id]; render(); };
-A.goAll = () => { const ids = players(S.g).map(p => p.id), all = ids.every(i => S.go.includes(i)); S.go = all ? S.go.filter(i => !ids.includes(i)) : [...new Set([...S.go, ...ids])]; render(); };
+A.goAll = d => { const ids = players(d.g).map(p => p.id), all = ids.every(i => S.go.includes(i)); S.go = all ? S.go.filter(i => !ids.includes(i)) : [...new Set([...S.go, ...ids])]; render(); };
 A.entrySave = () => {
   const e = byId('일정', parse().a[0]), en = entryOf(e.id), off = isOfficial(e);
-  save('엔트리', { ...(en || {}), 일정id: e.id, 포메이션: S.fm, 선발: JSON.stringify(off ? S.st : (en ? J(en.선발) : [])), 후보: JSON.stringify(off ? S.sub : []), 데려갈선수: JSON.stringify(off ? [] : S.go) });
+  if (off && !S.fm) return toast('포메이션을 골라 주세요');
+  if (!off && !S.go.length) return toast('데려갈 선수를 한 명 이상 골라 주세요');
+  save('엔트리', { ...(en || {}), 일정id: e.id, 포메이션: S.fm || '4-1-4-1', 선발: JSON.stringify(off ? S.st : (en ? J(en.선발) : [])), 후보: JSON.stringify(off ? S.sub : []), 데려갈선수: JSON.stringify(off ? [] : S.go) });
   toast('명단을 저장했어요'); rep(`#/event/${e.id}`);
 };
 
