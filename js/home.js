@@ -78,6 +78,8 @@ const dayTag = d => d === today() ? '오늘' : `${+d.slice(8)}일 ${DOW[dow(d)]}
 function stageOf(d) {
   const evs = events().filter(e => onDate(e, d) && e.유형 !== '대회기간').sort((a, b) => (isMatch(b) - isMatch(a)) || (a.킥오프 || '99').localeCompare(b.킥오프 || '99'));
   const more = evs.length > 1 ? `외 ${evs.length - 1}건` : '';
+  const ms = evs.filter(isMatch);
+  if (ms.length > 1) return { type: ms.some(isOfficial) ? 'league' : 'match', multi: ms, tag: `경기 ${ms.length}개`, rest: evs.length - ms.length };
   if (evs.length) {
     const e = evs[0];
     if (isMatch(e)) return { type: isOfficial(e) ? 'league' : 'match', sign: hasResult(e) ? '' : isOfficial(e) ? 'dark' : 'light', tag: e.종류 + (e.학년 ? ' ' + gl(e.학년) : ''), time: hasResult(e) ? `${e.우리점수} : ${e.상대점수}` : (e.킥오프 || '시간 미정'), title: `vs ${e.상대 || '미정'}`,
@@ -133,7 +135,11 @@ R.home = () => {
   return `<div class="home">
     <div class="htop"><div><small>${+td.slice(5, 7)}월 ${+td.slice(8)}일 ${DOW[dow(td)]}요일</small><b>안녕하세요, ${esc(ME.이름)} 선생님</b></div><a class="hem" href="#/more" aria-label="메뉴"><img src="icon-192.png" alt=""></a></div>
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
-    <div class="hstages" id="hstages">${days.map(d => { const x = stageOf(d); return `<a class="hstage t-${x.type}" href="${x.href}">
+    <div class="hstages" id="hstages">${days.map(d => { const x = stageOf(d);
+      if (x.multi) return `<div class="hstage t-${x.type} multi n${Math.min(3, x.multi.length)}"><div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}${x.rest ? ` · 외 ${x.rest}건` : ''}</span>
+        <div class="hms">${x.multi.map(e => `<a class="hm" href="#/event/${e.id}"><span class="t">${esc(hasResult(e) ? `${e.우리점수}:${e.상대점수}` : (e.킥오프 || '미정'))}</span><span class="f1 col" style="gap:1px;min-width:0"><b>vs ${esc(e.상대 || '미정')}</b><small>${esc([e.학년 ? gl(e.학년) : '', e.집합 ? '집합 ' + e.집합 : '', e.경기장].filter(Boolean).join(' · '))}</small></span><span class="ar">›</span></a>`).join('')}</div></div>
+        <div class="deco" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="62"/><circle cx="100" cy="100" r="4" class="f"/><path d="M100 -40v280M198 -40v280M198 40h-60v120h60"/></svg></div></div>`;
+      return `<a class="hstage t-${x.type}" href="${x.href}">
       <div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}</span><div class="inf">${x.time ? `<div class="t ${/^\d/.test(x.time) ? '' : 'txt'}">${esc(x.time)}</div>` : ''}<b class="${x.time ? '' : 'lg'}">${esc(x.title)}</b><small>${esc(x.sub)}</small></div><span class="go ${x.ghost ? 'ghost' : ''}">${x.go}</span></div>
       <div class="deco" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="62"/><circle cx="100" cy="100" r="4" class="f"/><path d="M100 -40v280M198 -40v280M198 40h-60v120h60"/></svg><span>${{ match: 'MATCH DAY', league: 'MATCH DAY', train: 'TRAINING', off: 'REST DAY' }[x.type] || ''}</span></div></a>`; }).join('')}</div>
     <div id="htasks">${homeTasks(days[S.hd])}</div>
