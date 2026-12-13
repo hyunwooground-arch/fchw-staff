@@ -135,7 +135,7 @@ R.home = () => {
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
     <div class="hstages" id="hstages">${days.map(d => { const x = stageOf(d); return `<a class="hstage t-${x.type}" href="${x.href}">
       <div class="msg"><span class="tag">${dayTag(d)} · ${esc(x.tag)}</span><div class="inf">${x.time ? `<div class="t ${/^\d/.test(x.time) ? '' : 'txt'}">${esc(x.time)}</div>` : ''}<b class="${x.time ? '' : 'lg'}">${esc(x.title)}</b><small>${esc(x.sub)}</small></div><span class="go ${x.ghost ? 'ghost' : ''}">${x.go}</span></div>
-      <div class="figcol"><div class="pod"></div><div class="fig">${x.type === 'off' ? COACH_SLEEP : coach(x.sign)}</div></div></a>`; }).join('')}</div>
+      <div class="deco" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="62"/><circle cx="100" cy="100" r="4" class="f"/><path d="M100 -40v280M198 -40v280M198 40h-60v120h60"/></svg><span>${{ match: 'MATCH DAY', league: 'MATCH DAY', train: 'TRAINING', off: 'REST DAY' }[x.type] || ''}</span></div></a>`; }).join('')}</div>
     <div id="htasks">${homeTasks(days[S.hd])}</div>
     <div class="hh" style="margin-top:18px"><b>공간</b></div>
     <div class="hworld">${tiles.map(t => `<a class="hw" href="${t[3]}" style="--c:${t[2]}"><div class="ic">${hi(t[0])}</div><div><b>${t[1]}</b><small>${esc(t[5])}</small></div>${t[4] ? `<u>${t[4]}</u>` : ''}</a>`).join('')}</div>

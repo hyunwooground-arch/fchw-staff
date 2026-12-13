@@ -224,3 +224,13 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 /* 스케줄표 */
 .schedbox{background:#fff;border-radius:18px;box-shadow:var(--sh);overflow:hidden;min-height:120px;display:flex;align-items:center;justify-content:center}
 .schedbox img{display:block;width:100%;height:auto}
+/* 메인 카드: 사람 없이 정보만 */
+.hstage{min-height:186px;padding:18px 18px 16px}
+.hstage .msg{position:relative;z-index:1}
+.hstage .deco{position:absolute;right:-58px;top:50%;width:210px;height:210px;transform:translateY(-50%);color:var(--hink);pointer-events:none}
+.hstage .deco svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.2;opacity:.09}.hstage .deco svg .f{fill:currentColor;stroke:none}
+.hstage .deco span{position:absolute;right:74px;bottom:22px;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:2.4px;opacity:.38;white-space:nowrap}
+.hstage.t-off .deco{color:#c23a2f}.hstage.t-league .deco svg{opacity:.14}
+.hstage.t-match .deco span,.hstage.t-league .deco span{opacity:1;background:var(--hink);color:#e9c75a;border-radius:20px;padding:4px 10px 3px;right:70px;bottom:16px}
+.hstage .t{font-size:54px}.hstage .msg b{font-size:16px}.hstage .msg small{font-size:12.5px}
+.hstage .inf{margin-bottom:14px}.hstage{min-height:196px}
