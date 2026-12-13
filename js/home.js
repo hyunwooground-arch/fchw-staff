@@ -167,7 +167,7 @@ R.more = () => {
   const wk = events().filter(e => e.날짜 <= addDays(ws, 6) && (e.종료일 || e.날짜) >= ws).length;
   const inj = absOn(td).filter(a => a.사유 === '부상').length;
   const menu = [
-    ['cal', '월간일정', `이번 주 일정 ${wk}개`, '#/cal', '#1f8a4c'], ['team', '선수단', `${ps.length}명${inj ? ' · 부상 ' + inj : ''}`, '#/players', '#2f6fde'],
+    ['cal', '월간일정', `이번 주 일정 ${wk}개`, '#/cal', '#1f8a4c'], ['doc', '스케줄표 만들기', '주간 · 월간 → 밴드', '#/sched', '#1c2a4d'], ['team', '선수단', `${ps.length}명${inj ? ' · 부상 ' + inj : ''}`, '#/players', '#2f6fde'],
     ['play', '경기 다시보기', `영상 ${T('영상').length}개`, '#/videos', '#d1445a'], ['doc', '참가대회 서류', `신청 중 ${T('참가대회').filter(t => !tourClosed(t)).length}개`, '#/docs', '#c77a12'],
     ['won', '회비 · 수금', `${+m.slice(5)}월 ${ps.length - feeUnpaid(m)}/${ps.length}`, '#/fees', '#0e8f9c'], ['goal', '풋살장 정산', `${f.pct}%${f.need > 0 ? ' · ' + won(f.need) + '원 더 필요' : ''}`, '#/futsal', '#7a45c9'],
     ['check', '할 일', `내 할 일 ${myTodos().length}개`, '#/todos', '#15171c'], ['pin', '경기장 주소록', `${T('경기장').length}곳`, '#/venues', '#6f727b']

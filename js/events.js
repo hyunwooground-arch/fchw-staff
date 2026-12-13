@@ -19,6 +19,7 @@ R.cal = r => {
       <div class="row" style="flex-wrap:wrap;gap:4px 10px">${Object.keys(KCOL).map(k => `<span class="xs row" style="gap:3px"><i style="width:7px;height:7px;border-radius:4px;background:${KCOL[k]};display:inline-block"></i>${k}</span>`).join('')}<span class="xs">▬ 대회 기간 · ■ 신청/마감 · <b class="red">빨간 숫자</b> = 불참 인원</span></div></div>
     <div class="g2"><a class="b on" href="#/event-new?d=${d}">＋ ${md(d)} 경기 추가</a><a class="b" href="#/absence?d=${d}">${md(d)} 불참 올리기</a></div>
     <a class="b sm" href="#/event-new?d=${d}&t=etc" style="font-size:13px">그 외 추가 (스태프 일정 · 훈련 변동 · 대회 기간)</a>
+    <a class="b sm gold" href="#/sched?d=${d}" style="font-size:13px">스케줄표 만들기 (주간 · 월간 → 밴드에 올리기)</a>
     <div class="sb"><span class="big">${mdw(d)}${d === td ? ' · 오늘' : ''}</span><span class="s">일정 ${list.length}개 · 불참 ${abs.length}명</span></div>
     ${marks.map(m => `<div class="note"><b>${esc(m)}</b></div>`).join('')}
     ${list.map(e => evCard(e, d)).join('')}
