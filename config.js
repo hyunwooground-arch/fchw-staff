@@ -20,4 +20,4 @@ self.FCHW_FIREBASE = {
 
 // 경기장 주소 자동 찾기용 카카오 JavaScript 키 (선택). 비워 두면 무료 지도(오픈스트리트맵)로 찾습니다 — 학교는 잘 나오지만 운동장·축구장은 못 찾는 곳이 많아요.
 // developers.kakao.com → 내 애플리케이션 → 앱 키의 "JavaScript 키"를 넣고, 플랫폼 → Web 에 이 앱 주소를 등록합니다.
-self.FCHW_KAKAO = '';
+self.FCHW_KAKAO = 'f7b0ca2775fe90748751107e223db1b2';
