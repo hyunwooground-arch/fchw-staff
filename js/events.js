@@ -184,8 +184,8 @@ async function addrSearch(q) {
       const kw = t => new Promise(res => new kakao.maps.services.Places().keywordSearch(t, (d, st) => res(st === kakao.maps.services.Status.OK ? d : []), { size: 10 }));
       // 이름이 실제로 겹치는 곳만 남기고(엉뚱한 운동장 제외), 이름이 같은 말로 시작하는 곳 → 인천에서 가까운 곳 순으로
       const pick = r => r.filter(x => { const n = nz(x.place_name); return (x.road_address_name || x.address_name) && (n.includes(core) || core.includes(n.replace(SUF, ''))); })
-        .map(x => ({ name: x.place_name, addr: x.road_address_name || x.address_name, k: (nz(x.place_name).startsWith(core) ? 0 : 1e6) + Math.hypot((+x.x - 126.68) * 88, (+x.y - 37.47) * 111) }))
-        .sort((m, n) => m.k - n.k).slice(0, 5).map(({ name, addr }) => ({ name, addr }));
+        .map(x => ({ name: x.place_name, addr: x.road_address_name || x.address_name, k: (nz(x.place_name) === core ? 0 : nz(x.place_name).startsWith(core) ? 1e5 + x.place_name.length * 100 : 1e7) + Math.hypot((+x.x - 126.68) * 88, (+x.y - 37.47) * 111) }))
+        .sort((m, n) => m.k - n.k).filter((x, i, a) => a.findIndex(y => y.addr === x.addr) === i).slice(0, 5).map(({ name, addr }) => ({ name, addr }));
       let out = pick(await kw(q));
       if (!out.length && base !== q) out = pick(await kw(base));
       if (out.length) return out;
