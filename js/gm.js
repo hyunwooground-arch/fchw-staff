@@ -1,0 +1,186 @@
+'use strict';
+/* ───────── 공문 만들기 (기존 한글 양식 그대로 → 이미지 → 밴드 공유) ─────────
+   연락처·이메일·직인은 공개 저장소에 넣지 않고 이 기기에만 기억합니다(fchw.gm). */
+const GMK = 'fchw.gm';
+const gmInfo = () => ({ addr: '21529  인천광역시 남동구 만수동 58', tel: '', main: '', email: '', seal: '', ...LS.get(GMK, {}) });
+const gmImgs = {};
+const gmLoad = (k, src) => gmImgs[k] && gmImgs[k].src0 === src ? Promise.resolve() : new Promise(r => {
+  if (!src) { delete gmImgs[k]; return r(); }
+  const im = new Image(); im.onload = () => { im.src0 = src; gmImgs[k] = im; r(); }; im.onerror = () => r(); im.src = src;
+});
+const gmNextNo = y => { const ns = T('일정').map(e => String(e.공문번호 || '').match(/^(\d{4})-(\d+)$/)).filter(m => m && m[1] === String(y)).map(m => +m[2]); return `${y}-${String((ns.length ? Math.max(...ns) : 0) + 1).padStart(3, '0')}`; };
+const gmWord = e => e.종류 === '연습경기' ? '연습경기' : /리그/.test(e.종류) ? '리그경기' : (e.대회명 || e.종류 || '경기');
+const gmJosa = w => { const ch = String(w).trim().slice(-1).charCodeAt(0); return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 ? '을' : '를'; };
+const gmSchool = s => /학교$/.test(s) ? s + '장' : /[초중고]$/.test(s) ? s + '학교장' : s + '장';
+/** 이 경기에 가는 선수: 엔트리가 있으면 그 명단, 없으면 해당 학년 전원 */
+function gmPlayers(e) {
+  const en = T('엔트리').find(x => x.일정id === e.id);
+  const ids = en ? [...J(en.데려갈선수), ...J(en.선발), ...J(en.후보)].filter(Boolean) : [];
+  const ps = ids.length ? [...new Set(ids)].map(id => byId('선수', id)).filter(Boolean) : (e.학년 || '1,2,3').split(',').flatMap(g => players(g));
+  return ps.sort((a, b) => (b.학년 - a.학년) || a.이름.localeCompare(b.이름, 'ko'));
+}
+function gmWrap(c, t, max) {
+  const out = [];
+  String(t || '').split('\n').forEach(par => {
+    let cur = '';
+    par.split(' ').forEach(w => {
+      const nx = cur ? cur + ' ' + w : w;
+      if (c.measureText(nx).width <= max) { cur = nx; return; }
+      if (cur) out.push(cur); cur = '';
+      for (const ch of w) { if (cur && c.measureText(cur + ch).width > max) { out.push(cur); cur = ch; } else cur += ch; }
+    });
+    out.push(cur);
+  });
+  return out;
+}
+
+/** A4 한 장 (724×1024 기준으로 그리고 2.4배로 확대) */
+function gmDraw(o) {
+  const K = 2.4, W = 724, H = 1024, cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+  const c = cv.getContext('2d'); c.scale(K, K); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const F = (w, px) => `${w} ${px}px "Noto Sans KR", sans-serif`, ink = '#111';
+  const tx = (t, x, y, f, al = 'left', col = ink) => { c.font = f; c.textAlign = al; c.fillStyle = col; c.fillText(t, x, y); };
+  c.textBaseline = 'alphabetic';
+  if (gmImgs.mark) c.drawImage(gmImgs.mark, 120, 298, 484, 484);
+  if (gmImgs.head) c.drawImage(gmImgs.head, 122, 84, 480, 120);
+  const B = F(400, 12.5), BB = F(700, 12.5);
+  tx('수   신   자', 86, 244, B); tx(o.to, 172, 244, B);
+  tx('(경         유)', 84, 271, B); tx(o.via || '', 172, 271, B);
+  tx('제         목', 86, 298, B, 'left', '#1c2a6b'); tx(o.title, 172, 298, B);
+  c.fillStyle = ink; c.fillRect(70, 307, 582, 2);
+  let y = 342;
+  tx('1. 귀 교의 앞날의 무궁한 발전을 기원합니다.', 70, y, B);
+  y += 20; tx('2.', 70, y, B); c.font = B;
+  gmWrap(c, o.body, 562).forEach((l, i) => { tx(l, 88, y + i * 20, B); if (i) y += 0; });
+  y += (gmWrap(c, o.body, 562).length - 1) * 20 + 38;
+  c.font = BB; const lw = c.measureText('참가학생 : ').width; tx('참가학생 : ', 70, y, BB);
+  const sl = gmWrap(c, o.stu, 580 - lw); sl.forEach((l, i) => tx(l, 70 + lw, y + i * 19, BB)); y += (sl.length - 1) * 19;
+  y += 24; tx('- 아 래 -', 362, y, B, 'center');
+  y += 21; tx('가. 경기일정', 88, y, B);
+  // 표
+  y += 16; const X = [72, 155, 297, 477, 563, 651], hh = 26, f11 = F(400, 11);
+  c.font = f11;
+  const cells = [[o.date.replace(/-/g, '.'), `(${DOW[dow(o.date)]})`], [o.ko, ...(o.tnote ? gmWrap(c, `(${o.tnote})`, X[2] - X[1] - 18) : [])], gmWrap(c, o.place, X[3] - X[2] - 22), gmWrap(c, o.opp, X[4] - X[3] - 14), gmWrap(c, o.leave, X[5] - X[4] - 14)];
+  const bh = Math.max(70, Math.max(...cells.map(l => l.length)) * 17 + 26);
+  c.fillStyle = '#d9d9f2'; c.fillRect(X[0], y, X[5] - X[0], hh);
+  ['날짜', '시간', '장소', '상대팀', '조퇴시간'].forEach((t, i) => tx(t, (X[i] + X[i + 1]) / 2, y + 17.5, F(400, 12), 'center'));
+  cells.forEach((ls, i) => { const y0 = y + hh + bh / 2 - (ls.length - 1) * 8.5 + 4; ls.forEach((l, j) => tx(l, (X[i] + X[i + 1]) / 2, y0 + j * 17, f11, 'center')); });
+  c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(X[0] + .5, y + .5, X[5] - X[0], hh + bh);
+  c.lineWidth = .7; c.beginPath(); c.moveTo(X[0], y + hh + .5); c.lineTo(X[5], y + hh + .5);
+  X.slice(1, 5).forEach(x => { c.moveTo(x + .5, y); c.lineTo(x + .5, y + hh + bh); }); c.stroke();
+  y += hh + bh + 22; tx(`나. 주최 / 주관 : FC현우U15 , ${o.host}`, 88, y, B);
+  y += 21; tx(`다. 담  당  자 : ${o.who} ${o.role}${o.tel ? ` ( ${o.tel} )` : ''}`, 88, y, B);
+  // 직인 줄
+  y = Math.max(y + 70, 692);
+  if (gmImgs.head) c.drawImage(gmImgs.head, 270, 50, 780, 170, 201, y, 250, 250 * 170 / 780);
+  tx('단장', 482, y + 20, F(700, 13)); tx('(인)', 484, y + 40, F(700, 13));
+  if (gmImgs.seal) { const s = gmImgs.seal, r = Math.min(50 / s.width, 50 / s.height); c.drawImage(s, 513 - s.width * r / 2, y + 27 - s.height * r / 2, s.width * r, s.height * r); }
+  // 바닥
+  const by = Math.max(y + 96, 796); c.fillStyle = ink; c.fillRect(70, by, 582, 2);
+  const f12 = F(400, 12), b12 = F(700, 12);
+  tx('담당자', 80, by + 25, b12); const wv = `${o.who}(${o.role})${o.tel ? ` [${o.tel}]` : ''}`; tx(wv, 134, by + 25, f12);
+  c.font = f12; const dx = 134 + c.measureText(wv).width + 16; tx('감독', dx, by + 25, b12); tx(o.dir, dx + 38, by + 25, f12);
+  tx('시행', 80, by + 51, b12); tx(`㈜에프씨현우   ${o.no}  (${o.issued.replace(/-/g, '.')}.)`, 134, by + 51, f12); tx('접수', 441, by + 51, b12);
+  tx('우', 80, by + 73, b12); tx(o.addr, 134, by + 73, f12);
+  tx('전화', 80, by + 93, b12); tx(o.main, 134, by + 93, f12); if (o.email) tx('/' + o.email, 640, by + 93, f12, 'right');
+  return cv;
+}
+
+const gmOpts = e => {
+  const i = gmInfo(), dir = T('스태프').find(s => s.역할 === '감독');
+  return { to: S.to, title: `FC현우U15 ${S.word} 참가협조 요청서`, body: `FC현우 축구클럽에서는 선수들 ${S.word}${gmJosa(S.word)} 아래와 같이 시행하고자 합니다. 아래 기재된 선수들이 참가할 수 있도록 협조하여 주시기 바랍니다.`,
+    stu: S.stu, date: e.날짜, ko: e.킥오프 || '', tnote: S.tnote, place: S.place, opp: e.상대 || '', leave: S.leave, host: S.host,
+    who: ME.이름, role: /감독/.test(ME.역할) ? '감독' : '코치', tel: i.tel, dir: dir ? dir.이름 : '', no: S.no, issued: S.issued || today(), addr: i.addr, main: i.main, email: i.email };
+};
+const gmKey = () => JSON.stringify([S.to, S.word, S.stu, S.tnote, S.place, S.leave, S.host, S.no, S.issued]);
+
+R.gm = r => {
+  const e = byId('일정', r.a[0]);
+  if (!e || !isMatch(e)) {   // 목록
+    const up = events().filter(x => isMatch(x) && x.날짜 >= today()).sort((a, b) => (a.날짜 + a.킥오프).localeCompare(b.날짜 + b.킥오프));
+    const i = gmInfo();
+    return bar('공문 만들기', '#/more', '메뉴') + `<div class="pg">
+      <span class="hint">경기를 고르면 지금 쓰는 양식 그대로 공문이 만들어져요. 그림으로 저장하거나 밴드에 바로 올릴 수 있어요.</span>
+      ${up.length ? up.map(x => { const st = x.공문상태 || '미처리', c = st === '완료' ? 'grn' : st === '불필요' ? 'mut' : 'amb'; return `<a class="li" href="#/gm/${x.id}"><div class="f1 col" style="gap:0"><b>${mdw(x.날짜)} vs ${esc(x.상대 || '미정')}</b><span class="s">${esc([x.킥오프, x.경기장, gl(x.학년)].filter(Boolean).join(' · '))}</span></div><span class="s ${c}" style="font-weight:900">${st === '완료' ? '✓ ' + esc(x.공문번호 || '완료') : st} ›</span></a>`; }).join('') : '<div class="empty">다가오는 경기가 없어요</div>'}
+      <a class="li" href="#/gm-set"><div class="f1 col" style="gap:0"><b>공문 기본 정보</b><span class="s">${i.tel ? '담당자 연락처' : '담당자 연락처 없음'} · ${i.seal ? '직인 등록됨' : '직인 없음'}</span></div><span class="s navy" style="font-weight:900">${i.tel && i.seal ? '고치기' : '넣기'} ›</span></a></div>`;
+  }
+  init(() => ({ to: '인천 OO중학교장', stu: 'O학년O반 OOO', sch: '', word: gmWord(e), tnote: e.집합 ? `${e.집합} ${e.집합장소 || ''} 집합`.replace(/\s+/g, ' ').trim() : '', place: e.경기장 + (e.주소 ? ` (${e.주소})` : ''), host: e.상대 || '', leave: e.조퇴 || 'O교시', no: e.공문번호 || gmNextNo(today().slice(0, 4)), issued: today() }));
+  const i = gmInfo(), schools = [...new Set(gmPlayers(e).map(p => p.학교).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const f = (k, label, ph = '') => `<label class="col"><span class="q">${label}</span>${inp(k, ph)}</label>`;
+  return bar('공문 만들기', `#/event/${e.id}`, '경기') + `<div class="pg">
+    <div class="card"><div class="sb"><b style="font-size:16px">${mdw(e.날짜)} vs ${esc(e.상대 || '미정')}</b><span class="s">${esc(e.종류)} · ${gl(e.학년)}</span></div>
+      <span class="s">공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</span></div>
+    <button class="b pri" data-a="schedShare">밴드에 올리기 (공유)</button>
+    <div class="g2"><button class="b sm" data-a="schedSave">이미지로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
+    ${i.tel && i.seal ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
+    <div id="schedbox" class="schedbox"><span class="s">그리는 중…</span></div>
+    <div class="card"><span class="h">내용 고치기</span>
+      <label class="col"><span class="q">어느 학교에 낼 공문이에요?</span><select class="in" data-m="sch" data-c="gmSch"><option value="">공통 양식 (학교 · 이름 빈칸)</option>${schools.map(s => `<option ${S.sch === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+      ${f('to', '수신자')}
+      <label class="col"><span class="q">참가학생</span><textarea class="in" data-m="stu" rows="${Math.min(6, Math.max(2, Math.ceil(S.stu.length / 22)))}" style="height:auto;padding:10px 12px;line-height:1.5">${esc(S.stu)}</textarea></label>
+      <div class="g2">${f('leave', '조퇴시간', '예) 5교시')}${f('word', '무슨 경기', '연습경기')}</div>
+      ${f('tnote', '시간 아래 집합 안내', '예) 13:50 현우스타디움 집합 후 구단버스 이동')}
+      ${f('place', '장소 (주소 포함)')}
+      ${f('host', '주관 (상대 정식 이름)', '예) 안양중학교')}
+      <div class="g2">${f('no', '공문 번호')}<label class="col"><span class="q">시행일</span><input class="in" type="date" data-m="issued" value="${esc(S.issued)}"></label></div>
+      <button class="b on" data-a="rerender">고친 내용 반영하기</button>
+      <span class="hint">날짜 · 킥오프 · 상대팀은 경기 정보에서 가져와요. 틀리면 경기 수정에서 고쳐 주세요.</span></div></div>`;
+};
+R.gm.after = () => {
+  const e = byId('일정', parse().a[0]); if (!e || !$('#schedbox')) return;
+  const key = gmKey(), i = gmInfo(); schedBlob = null;
+  const fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load(SCF(700, 20), '가'), document.fonts.load(SCF(400, 20), '가')]).catch(() => {}) : Promise.resolve();
+  Promise.race([Promise.all([fonts, gmLoad('head', 'img/gm-head.png'), gmLoad('mark', 'img/gm-mark.png'), gmLoad('seal', i.seal)]), new Promise(r => setTimeout(r, 3000))]).then(() => {
+    if (parse().name !== 'gm' || key !== gmKey() || !$('#schedbox')) return;
+    const cv = gmDraw(gmOpts(e));
+    schedName = `FC현우 공문 ${S.no} ${e.날짜.slice(5).replace('-', '')} ${e.상대 || ''}.png`.replace(/[\\/:*?"<>|]/g, '');
+    cv.toBlob(b => { if (key !== gmKey() || !$('#schedbox')) return; schedBlob = b; const img = new Image(); img.alt = '공문 미리보기'; img.src = URL.createObjectURL(b); $('#schedbox').replaceChildren(img); }, 'image/png');
+  });
+};
+A.gmSch = () => {
+  const e = byId('일정', parse().a[0]);
+  if (!S.sch) { S.to = '인천 OO중학교장'; S.stu = 'O학년O반 OOO'; }
+  else { S.to = gmSchool(S.sch); S.stu = gmPlayers(e).filter(p => p.학교 === S.sch).map(p => `${p.학년}학년 O반 ${p.이름}`).join(', '); }
+  render();
+};
+A.gmDone = () => {
+  const e = byId('일정', parse().a[0]), no = (S.no || '').trim();
+  if (!no) return toast('공문 번호를 적어 주세요');
+  const dup = T('일정').find(x => x.id !== e.id && x.공문번호 === no);
+  if (dup && !confirm(`${no}는 ${mdw(dup.날짜)} ${dup.상대} 공문에서 이미 쓴 번호예요. 그래도 이 번호로 기록할까요?`)) return;
+  if (!confirm(`이 경기 공문을 "완료 · ${no}"로 기록할까요?`)) return;
+  save('일정', { ...e, 공문상태: '완료', 공문번호: no }); toast('공문 완료로 기록했어요'); render();
+};
+
+/* 공문 기본 정보 — 이 기기에만 저장 */
+R['gm-set'] = r => {
+  init(() => { const i = gmInfo(); return { tel: i.tel, main: i.main, email: i.email, addr: i.addr, seal: i.seal }; });
+  const back = r.q.b ? `#/gm/${r.q.b}` : '#/gm';
+  const f = (k, label, ph = '', extra = '') => `<label class="col"><span class="q">${label}</span>${inp(k, ph, extra)}</label>`;
+  return bar('공문 기본 정보', back, '공문') + `<div class="pg">
+    <span class="hint">공문 아래쪽에 들어가는 내용이에요. 연락처와 직인은 이 폰에만 저장되고, 다른 선생님 폰에서는 각자 한 번씩 넣으면 돼요.</span>
+    <div class="card">${f('tel', `담당자(${esc(ME.이름)}) 연락처`, '010-0000-0000', 'inputmode="tel" autocomplete="off"')}${f('main', '맨 아래 "전화"', '010-0000-0000', 'inputmode="tel" autocomplete="off"')}${f('email', '이메일', 'name@example.com', 'inputmode="email" autocomplete="off"')}${f('addr', '우편번호 · 주소')}</div>
+    <div class="card"><span class="h">직인</span>
+      ${S.seal ? `<div class="row"><img src="${esc(S.seal)}" alt="직인" style="width:72px;height:72px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff"><span class="f1 s">등록된 직인이에요. "단장 (인)" 위에 찍혀요.</span><button class="b xsm dan" data-a="set" data-k="seal" data-v="">빼기</button></div>` : '<span class="s">직인 그림(배경이 투명하거나 흰색인 PNG)을 골라 주세요. 없으면 "단장 (인)" 글자만 나와요.</span>'}
+      <label class="b sm" style="cursor:pointer">${S.seal ? '다른 그림으로 바꾸기' : '직인 그림 고르기'}<input id="sealf" type="file" accept="image/*" hidden></label></div>
+    <button class="b pri" data-a="gmSetSave" data-b="${esc(back)}">저장</button></div>`;
+};
+R['gm-set'].after = () => {
+  const el = $('#sealf'); if (!el) return;
+  el.onchange = () => {
+    const file = el.files && el.files[0]; if (!file) return;
+    const im = new Image();
+    im.onload = () => {
+      const r = Math.min(1, 300 / Math.max(im.width, im.height)), k = document.createElement('canvas'); k.width = Math.round(im.width * r); k.height = Math.round(im.height * r);
+      const x = k.getContext('2d'); x.drawImage(im, 0, 0, k.width, k.height);
+      try { const d = x.getImageData(0, 0, k.width, k.height), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i] > 235 && p[i + 1] > 235 && p[i + 2] > 235) p[i + 3] = 0; x.putImageData(d, 0, 0); } catch (err) { /* 그대로 씀 */ }
+      S.seal = k.toDataURL('image/png'); URL.revokeObjectURL(im.src); render();
+    };
+    im.onerror = () => toast('그림을 읽지 못했어요');
+    im.src = URL.createObjectURL(file);
+  };
+};
+A.gmSetSave = d => {
+  LS.set(GMK, { tel: (S.tel || '').trim(), main: (S.main || '').trim(), email: (S.email || '').trim(), addr: (S.addr || '').trim(), seal: S.seal || '' });
+  toast('이 폰에 저장했어요'); location.hash = d.b;
+};
