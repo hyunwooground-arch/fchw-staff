@@ -176,15 +176,26 @@ A.wzNext = async () => {
 let kakaoP = null;
 const kakaoReady = () => kakaoP || (kakaoP = new Promise((res, rej) => { const el = document.createElement('script'); el.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(self.FCHW_KAKAO)}&libraries=services&autoload=false`; el.onload = () => kakao.maps.load(res); el.onerror = () => { kakaoP = null; rej(new Error('kakao')); }; document.head.appendChild(el); }));
 async function addrSearch(q) {
+  const SUF = /\s*(보조\s*\d*\s*구장|보조\s*경기장|인조잔디\s*구장|운동장|축구장|구장)\s*$/, nz = t => String(t || '').replace(/\s/g, '');
   if (self.FCHW_KAKAO) {
-    try { await kakaoReady(); const r = await new Promise(res => new kakao.maps.services.Places().keywordSearch(q, (d, st) => res(st === kakao.maps.services.Status.OK ? d : []), { size: 5 }));
-      const out = r.map(x => ({ name: x.place_name, addr: x.road_address_name || x.address_name })).filter(x => x.addr); if (out.length) return out; } catch (e) { /* 아래 무료 지도로 */ }
+    try {
+      await kakaoReady();
+      const base = q.replace(SUF, '').trim() || q, core = nz(base);
+      const kw = t => new Promise(res => new kakao.maps.services.Places().keywordSearch(t, (d, st) => res(st === kakao.maps.services.Status.OK ? d : []), { size: 10 }));
+      // 이름이 실제로 겹치는 곳만 남기고(엉뚱한 운동장 제외), 이름이 같은 말로 시작하는 곳 → 인천에서 가까운 곳 순으로
+      const pick = r => r.filter(x => { const n = nz(x.place_name); return (x.road_address_name || x.address_name) && (n.includes(core) || core.includes(n.replace(SUF, ''))); })
+        .map(x => ({ name: x.place_name, addr: x.road_address_name || x.address_name, k: (nz(x.place_name).startsWith(core) ? 0 : 1e6) + Math.hypot((+x.x - 126.68) * 88, (+x.y - 37.47) * 111) }))
+        .sort((m, n) => m.k - n.k).slice(0, 5).map(({ name, addr }) => ({ name, addr }));
+      let out = pick(await kw(q));
+      if (!out.length && base !== q) out = pick(await kw(base));
+      if (out.length) return out;
+    } catch (e) { /* 아래 무료 지도로 */ }
   }
   const osm = async t => { const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=5&q=${encodeURIComponent(t)}`)).json();
     return j.map(x => { const a = x.address || {}, tail = a.road ? [a.road, a.house_number] : [a.quarter || a.suburb || a.city_district || a.village];
       return { name: x.name || t, addr: [...new Set([a.province || a.state, a.city || a.county || a.town, a.borough, ...tail].filter(Boolean))].join(' '), ok: !!(a.road || tail[0]) }; }).filter(x => x.ok && x.addr); };
   let out = await osm(q);
-  if (!out.length) { const base = q.replace(/\s*(보조\s*\d*\s*구장|보조\s*경기장|인조잔디\s*구장|운동장|축구장|구장)\s*$/, '').trim(); if (base && base !== q && base.length >= 3) out = await osm(base); }
+  if (!out.length) { const base = q.replace(SUF, '').trim(); if (base && base !== q && base.length >= 3) out = await osm(base); }
   const seen = new Set(); return out.filter(x => !seen.has(x.addr) && seen.add(x.addr));
 }
 A.addrFind = async d => {
@@ -193,7 +204,7 @@ A.addrFind = async d => {
   let hits = []; try { hits = await addrSearch(q); } catch (e) { if (!(d && d.quiet)) toast('주소 검색에 연결하지 못했어요'); return; }
   if (key !== curKey || (S.venue || '').trim() !== q) return;
   S.addrHits = hits;
-  if (hits.length === 1 && hits[0].name.replace(/\s/g, '').includes(q.replace(/\s/g, ''))) { S.addr = hits[0].addr; S.addrHits = []; toast('주소를 찾아 넣었어요. 맞는지 한 번 봐 주세요'); }
+  if (hits.length === 1 && (self.FCHW_KAKAO || hits[0].name.replace(/\s/g, '').includes(q.replace(/\s/g, '')))) { S.addr = hits[0].addr; S.addrHits = []; toast('주소를 찾아 넣었어요. 맞는지 한 번 봐 주세요'); }
   else if (!hits.length && !(d && d.quiet)) toast('주소를 못 찾았어요. 직접 적어 주세요');
   render();
 };
