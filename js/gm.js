@@ -96,6 +96,19 @@ const gmOpts = e => {
     stu: S.stu, date: e.날짜, ko: e.킥오프 || '', tnote: S.tnote, place: S.place, opp: e.상대 || '', leave: S.leave, host: S.host,
     who: ME.이름, role: /감독/.test(ME.역할) ? '감독' : '코치', tel: i.tel, dir: dir ? dir.이름 : '', no: S.no, issued: S.issued || today(), addr: i.addr, main: i.main, email: i.email };
 };
+/** 밴드에 같이 올릴 글 초안 */
+function gmBandText(e) {
+  const day = `${+e.날짜.slice(5, 7)}월 ${+e.날짜.slice(8)}일(${DOW[dow(e.날짜)]})`, w = S.word || gmWord(e);
+  return [`[공문] ${md(e.날짜)}(${DOW[dow(e.날짜)]}) ${w} vs ${e.상대 || '미정'}${e.학년 ? ` (${gl(e.학년)})` : ''}`, '',
+    '안녕하세요, FC현우 U15입니다.', `${day} ${w} 학교 제출용 협조 공문을 올려드립니다.`, '',
+    `■ 일시 : ${day}${e.킥오프 ? ` ${e.킥오프} 킥오프` : ''}`, S.tnote ? `■ 집합 : ${S.tnote.replace(/\s*집합$/, '')}` : null, `■ 장소 : ${S.place || e.경기장 || ''}`, `■ 상대 : ${e.상대 || '미정'}`, e.학년 ? `■ 대상 : ${gl(e.학년)}` : null, '',
+    '첨부된 한글 파일에 학교 · 학년 · 반 · 이름 · 조퇴시간을 적어 담임 선생님께 제출해 주세요.', '감사합니다.'].filter(l => l != null).join('\n');
+}
+function gmCopy(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).catch(() => {}); return true; } } catch (e) { /* 아래로 */ }
+  try { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; } catch (e) { return false; }
+}
+A.gmBandCopy = () => { const e = byId('일정', parse().a[0]); toast(gmCopy(S.band || gmBandText(e)) ? '글을 복사했어요. 밴드 글쓰기에서 붙여넣기 하세요' : '복사가 안 됐어요. 글을 길게 눌러 직접 복사해 주세요'); };
 const gmKey = () => JSON.stringify([S.to, S.word, S.stu, S.tnote, S.place, S.leave, S.host, S.no, S.issued]);
 
 R.gm = r => {
@@ -118,12 +131,16 @@ R.gm = r => {
     <div class="g2"><button class="b sm" data-a="gmHwp" data-dl="1">한글 파일로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
     ${S.hwpSaved ? `<div class="card" style="background:var(--grnbg);border-color:#cfe6d9"><b>✓ 폰에 저장했어요 · ${esc(S.hwpSaved)}</b>
       ${S.hwpWhy ? '<span class="s">이 폰의 브라우저는 한글 파일을 밴드로 바로 넘기는 것을 막아 둬서, 밴드에서 파일을 골라 붙여야 해요.</span>' : ''}
-      <span class="s">밴드 열기 → 글쓰기 → 파일 첨부 → 방금 저장한 파일(다운로드 폴더 맨 위)</span>
+      <span class="s">밴드 열기 → 글쓰기 → ${S.hwpCopied ? '길게 눌러 붙여넣기(글은 복사해 뒀어요) → ' : ''}파일 첨부 → 방금 저장한 파일(다운로드 폴더 맨 위)</span>
       <a class="b pri" href="https://band.us/" target="_blank" rel="noopener">밴드 열기</a></div>` : ''}
     <span class="hint">아래 그림은 미리보기예요. 밴드에는 한글(.hwp) 파일로만 올라가요.</span>
     ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>밴드에 올리려면 한글 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
     ${i.tel && i.seal || !gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
     <div id="schedbox" class="schedbox"><span class="s">그리는 중…</span></div>
+    <div class="card"><div class="sb"><span class="h">밴드에 같이 올릴 글</span>${S.band ? '<button class="b xsm" data-a="set" data-k="band" data-v="">처음대로</button>' : ''}</div>
+      <textarea class="in" data-m="band" rows="13" style="height:auto;padding:12px;line-height:1.5;font-size:13.5px">${esc(S.band || gmBandText(e))}</textarea>
+      <button class="b on" data-a="gmBandCopy">글 복사하기</button>
+      <span class="hint">"밴드에 올리기"를 누르면 이 글도 자동으로 복사돼요. 밴드 글쓰기에서 길게 눌러 붙여넣기 하면 돼요. 여기서 고쳐도 돼요.</span></div>
     <div class="card"><span class="h">내용 고치기</span>
       <label class="col"><span class="q">어느 학교에 낼 공문이에요?</span><select class="in" data-m="sch" data-c="gmSch"><option value="">공통 양식 (학교 · 이름 빈칸)</option>${schools.map(s => `<option ${S.sch === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
       ${f('to', '수신자')}
@@ -152,23 +169,24 @@ A.gmSch = () => {
   else { S.to = gmSchool(S.sch); S.stu = gmPlayers(e).filter(p => p.학교 === S.sch).map(p => `${p.학년}학년 O반 ${p.이름}`).join(', '); }
   render();
 };
-function gmSend(blob, name, dlOnly) {
+function gmSend(blob, name, dlOnly, text, copied) {
   const file = new File([blob], name, { type: blob.type });
-  const dl = why => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); S.hwpSaved = name; S.hwpWhy = why; render(); };
+  const dl = why => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); S.hwpSaved = name; S.hwpWhy = why; S.hwpCopied = !!copied; render(); };
   if (dlOnly) return dl('');
   // 안드로이드 크롬·삼성 인터넷은 웹에서 한글 파일 공유를 막아 둬서, 그때는 저장 후 밴드에서 첨부하도록 안내합니다.
-  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, '') }).catch(e => { if (e && e.name !== 'AbortError') dl('block'); });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, ''), ...(text ? { text } : {}) }).catch(e => { if (e && e.name !== 'AbortError') dl('block'); });
   dl('block');
 }
 A.gmHwp = async d => {
   const e = byId('일정', parse().a[0]), t = gmTpl();
+  const band = S.band || gmBandText(e), copied = !(d && d.dl) && t ? gmCopy(band) : false;
   if (!t) { toast('먼저 한글 틀 파일을 등록해 주세요'); location.hash = `#/gm-set?b=${e.id}`; return; }
   try {
     const o = gmOpts(e); let prv = null;
     try { const big = gmDraw(o), k = document.createElement('canvas'); k.width = 724; k.height = 1024; k.getContext('2d').drawImage(big, 0, 0, 724, 1024); prv = new Uint8Array(await (await new Promise(r => k.toBlob(r, 'image/png'))).arrayBuffer()); } catch (err) { /* 미리보기 그림은 틀 것 그대로 */ }
     const i = LS.get(GMK, {});
     const out = await HWP.fill(unb64(t.d), { ...o, dow: DOW[dow(e.날짜)], tel: i.tel || '', main: i.main || '', email: i.email || '', addr: i.addr || '', prv });
-    gmSend(new Blob([out], { type: 'application/x-hwp' }), `${e.날짜.slice(5).replace('-', '')} ${S.word} ${e.상대 || ''}.hwp`.replace(/[\\/:*?"<>|]/g, ''), !!(d && d.dl));
+    gmSend(new Blob([out], { type: 'application/x-hwp' }), `${e.날짜.slice(5).replace('-', '')} ${S.word} ${e.상대 || ''}.hwp`.replace(/[\\/:*?"<>|]/g, ''), !!(d && d.dl), band, copied);
   } catch (err) { console.warn(err); toast(err && err.message ? err.message : '한글 파일을 만들지 못했어요'); }
 };
 A.gmDone = () => {
