@@ -3,6 +3,10 @@
    연락처·이메일·직인은 공개 저장소에 넣지 않고 이 기기에만 기억합니다(fchw.gm). */
 const GMK = 'fchw.gm';
 const gmInfo = () => ({ addr: '21529  인천광역시 남동구 만수동 58', tel: '', main: '', email: '', seal: '', ...LS.get(GMK, {}) });
+const GMT = 'fchw.gmtpl';   // 한글 틀 파일(기존 공문) — 이 기기에만
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const gmTpl = () => { const t = LS.get(GMT, null); return t && t.d ? t : null; };
 const gmImgs = {};
 const gmLoad = (k, src) => gmImgs[k] && gmImgs[k].src0 === src ? Promise.resolve() : new Promise(r => {
   if (!src) { delete gmImgs[k]; return r(); }
@@ -102,7 +106,7 @@ R.gm = r => {
     return bar('공문 만들기', '#/more', '메뉴') + `<div class="pg">
       <span class="hint">경기를 고르면 지금 쓰는 양식 그대로 공문이 만들어져요. 그림으로 저장하거나 밴드에 바로 올릴 수 있어요.</span>
       ${up.length ? up.map(x => { const st = x.공문상태 || '미처리', c = st === '완료' ? 'grn' : st === '불필요' ? 'mut' : 'amb'; return `<a class="li" href="#/gm/${x.id}"><div class="f1 col" style="gap:0"><b>${mdw(x.날짜)} vs ${esc(x.상대 || '미정')}</b><span class="s">${esc([x.킥오프, x.경기장, gl(x.학년)].filter(Boolean).join(' · '))}</span></div><span class="s ${c}" style="font-weight:900">${st === '완료' ? '✓ ' + esc(x.공문번호 || '완료') : st} ›</span></a>`; }).join('') : '<div class="empty">다가오는 경기가 없어요</div>'}
-      <a class="li" href="#/gm-set"><div class="f1 col" style="gap:0"><b>공문 기본 정보</b><span class="s">${i.tel ? '담당자 연락처' : '담당자 연락처 없음'} · ${i.seal ? '직인 등록됨' : '직인 없음'}</span></div><span class="s navy" style="font-weight:900">${i.tel && i.seal ? '고치기' : '넣기'} ›</span></a></div>`;
+      <a class="li" href="#/gm-set"><div class="f1 col" style="gap:0"><b>공문 기본 정보</b><span class="s">${gmTpl() ? '한글 틀 등록됨' : '한글 틀 없음'} · ${i.tel ? '연락처' : '연락처 없음'} · ${i.seal ? '직인' : '직인 없음'}</span></div><span class="s navy" style="font-weight:900">${i.tel && i.seal && gmTpl() ? '고치기' : '넣기'} ›</span></a></div>`;
   }
   init(() => ({ to: '인천 OO중학교장', stu: 'O학년O반 OOO', sch: '', word: gmWord(e), tnote: e.집합 ? `${e.집합} ${e.집합장소 || ''} 집합`.replace(/\s+/g, ' ').trim() : '', place: e.경기장 + (e.주소 ? ` (${e.주소})` : ''), host: e.상대 || '', leave: e.조퇴 || 'O교시', no: e.공문번호 || gmNextNo(today().slice(0, 4)), issued: today() }));
   const i = gmInfo(), schools = [...new Set(gmPlayers(e).map(p => p.학교).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
@@ -112,7 +116,9 @@ R.gm = r => {
       <span class="s">공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</span></div>
     <button class="b pri" data-a="schedShare">밴드에 올리기 (공유)</button>
     <div class="g2"><button class="b sm" data-a="schedSave">이미지로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
-    ${i.tel && i.seal ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
+    <button class="b gold" data-a="gmHwp">한글(.hwp) 파일로 받기</button>
+    ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>한글 파일은 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
+    ${i.tel && i.seal || !gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
     <div id="schedbox" class="schedbox"><span class="s">그리는 중…</span></div>
     <div class="card"><span class="h">내용 고치기</span>
       <label class="col"><span class="q">어느 학교에 낼 공문이에요?</span><select class="in" data-m="sch" data-c="gmSch"><option value="">공통 양식 (학교 · 이름 빈칸)</option>${schools.map(s => `<option ${S.sch === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
@@ -143,6 +149,23 @@ A.gmSch = () => {
   else { S.to = gmSchool(S.sch); S.stu = gmPlayers(e).filter(p => p.학교 === S.sch).map(p => `${p.학년}학년 O반 ${p.이름}`).join(', '); }
   render();
 };
+function gmSend(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, '') }).catch(e => { if (e && e.name !== 'AbortError') { dl(); toast('공유가 안 돼서 파일로 저장했어요'); } });
+  dl(); toast('파일로 저장했어요. 밴드 글쓰기에서 파일 첨부로 올려 주세요');
+}
+A.gmHwp = async () => {
+  const e = byId('일정', parse().a[0]), t = gmTpl();
+  if (!t) { toast('먼저 한글 틀 파일을 등록해 주세요'); location.hash = `#/gm-set?b=${e.id}`; return; }
+  try {
+    const o = gmOpts(e); let prv = null;
+    try { const big = gmDraw(o), k = document.createElement('canvas'); k.width = 724; k.height = 1024; k.getContext('2d').drawImage(big, 0, 0, 724, 1024); prv = new Uint8Array(await (await new Promise(r => k.toBlob(r, 'image/png'))).arrayBuffer()); } catch (err) { /* 미리보기 그림은 틀 것 그대로 */ }
+    const i = LS.get(GMK, {});
+    const out = await HWP.fill(unb64(t.d), { ...o, dow: DOW[dow(e.날짜)], tel: i.tel || '', main: i.main || '', email: i.email || '', addr: i.addr || '', prv });
+    gmSend(new Blob([out], { type: 'application/x-hwp' }), `${e.날짜.slice(5).replace('-', '')} ${S.word} ${e.상대 || ''}.hwp`.replace(/[\\/:*?"<>|]/g, ''));
+  } catch (err) { console.warn(err); toast(err && err.message ? err.message : '한글 파일을 만들지 못했어요'); }
+};
 A.gmDone = () => {
   const e = byId('일정', parse().a[0]), no = (S.no || '').trim();
   if (!no) return toast('공문 번호를 적어 주세요');
@@ -160,12 +183,49 @@ R['gm-set'] = r => {
   return bar('공문 기본 정보', back, '공문') + `<div class="pg">
     <span class="hint">공문 아래쪽에 들어가는 내용이에요. 연락처와 직인은 이 폰에만 저장되고, 다른 선생님 폰에서는 각자 한 번씩 넣으면 돼요.</span>
     <div class="card">${f('tel', `담당자(${esc(ME.이름)}) 연락처`, '010-0000-0000', 'inputmode="tel" autocomplete="off"')}${f('main', '맨 아래 "전화"', '010-0000-0000', 'inputmode="tel" autocomplete="off"')}${f('email', '이메일', 'name@example.com', 'inputmode="email" autocomplete="off"')}${f('addr', '우편번호 · 주소')}</div>
+    <div class="card"><span class="h">한글 틀 파일</span>
+      <span class="s">${gmTpl() ? `등록됨 · ${esc(gmTpl().n)}` : '기존 공문 한글 파일(.hwp) 하나를 골라 주세요. 그 파일의 로고 · 표 · 직인을 그대로 쓰고, 연락처와 직인도 자동으로 가져와요.'}</span>
+      <label class="b sm ${gmTpl() ? '' : 'on'}" style="cursor:pointer">${gmTpl() ? '다른 파일로 바꾸기' : '한글 파일 고르기'}<input id="tplf" type="file" accept=".hwp,application/x-hwp,application/haansofthwp,application/vnd.hancom.hwp" hidden></label></div>
     <div class="card"><span class="h">직인</span>
       ${S.seal ? `<div class="row"><img src="${esc(S.seal)}" alt="직인" style="width:72px;height:72px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff"><span class="f1 s">등록된 직인이에요. "단장 (인)" 위에 찍혀요.</span><button class="b xsm dan" data-a="set" data-k="seal" data-v="">빼기</button></div>` : '<span class="s">직인 그림(배경이 투명하거나 흰색인 PNG)을 골라 주세요. 없으면 "단장 (인)" 글자만 나와요.</span>'}
       <label class="b sm" style="cursor:pointer">${S.seal ? '다른 그림으로 바꾸기' : '직인 그림 고르기'}<input id="sealf" type="file" accept="image/*" hidden></label></div>
     <button class="b pri" data-a="gmSetSave" data-b="${esc(back)}">저장</button></div>`;
 };
+/** 그림들 중 빨간 도장이 찍힌 것을 찾아 도장만 오려 냅니다 */
+async function gmSealFrom(imgs) {
+  for (const bytes of imgs) {
+    try {
+      const im = await new Promise((r, j) => { const x = new Image(); x.onload = () => r(x); x.onerror = j; x.src = URL.createObjectURL(new Blob([bytes])); });
+      const k = document.createElement('canvas'); k.width = im.width; k.height = im.height; const x = k.getContext('2d'); x.drawImage(im, 0, 0);
+      const g = x.getImageData(0, 0, k.width, k.height), p = g.data; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0;
+      for (let i = 0; i < p.length; i += 4) { const red = p[i + 3] > 40 && p[i] > p[i + 1] + 50 && p[i] > p[i + 2] + 50; if (red) { const px = (i / 4) % k.width, py = Math.floor(i / 4 / k.width); x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); n++; } else p[i + 3] = 0; }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      if (n < 800 || w > 400 || h > 400 || Math.max(w, h) > Math.min(w, h) * 1.6) continue;   // 도장처럼 생긴 것만
+      x.putImageData(g, 0, 0); const c = document.createElement('canvas'); c.width = w + 4; c.height = h + 4; c.getContext('2d').drawImage(k, x0, y0, w, h, 2, 2, w, h);
+      return c.toDataURL('image/png');
+    } catch (err) { /* 다음 그림 */ }
+  }
+  return '';
+}
 R['gm-set'].after = () => {
+  const tf = $('#tplf');
+  if (tf) tf.onchange = async () => {
+    const file = tf.files && tf.files[0]; if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer()), inf = await HWP.info(bytes);
+      if (!inf.hasTable) return toast('경기일정 표가 있는 기존 공문 파일을 골라 주세요');
+      LS.set(GMT, { n: file.name, d: b64(bytes) });
+      if (!gmTpl()) return toast('기기 저장 공간이 부족해서 틀을 등록하지 못했어요');
+      const seal = await gmSealFrom(inf.imgs), got = [];
+      if (!S.tel && inf.tel && inf.whoName && ME.이름.includes(inf.whoName)) { S.tel = inf.tel; got.push('연락처'); }
+      if (!S.main && inf.main) { S.main = inf.main; got.push('전화'); }
+      if (!S.email && inf.email) { S.email = inf.email; got.push('이메일'); }
+      if (inf.addr) S.addr = inf.addr;
+      if (!S.seal && seal) { S.seal = seal; got.push('직인'); }
+      LS.set(GMK, { tel: (S.tel || '').trim(), main: (S.main || '').trim(), email: (S.email || '').trim(), addr: (S.addr || '').trim(), seal: S.seal || '' });
+      toast(got.length ? `틀을 등록하고 ${got.join(' · ')}도 가져왔어요` : '틀을 등록했어요'); render();
+    } catch (err) { console.warn(err); toast(err && err.message ? err.message : '파일을 읽지 못했어요'); }
+  };
   const el = $('#sealf'); if (!el) return;
   el.onchange = () => {
     const file = el.files && el.files[0]; if (!file) return;
