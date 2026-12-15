@@ -96,7 +96,7 @@ function eventForm(r, e) {
       ${inp('meetAt', '집합 장소 (비우면 경기장 · 예: 현우스타디움)')}</div>
     <div class="col"><span class="q">⑤ 경기장</span><div class="g2">${VENUE_PRESET(S.kind).map(v => `<button class="b ${S.venue === v ? 'pick' : ''}" data-a="venuePick" data-v="${esc(v)}">${esc(v.replace('축구장', ''))}</button>`).join('')}</div>
       <select class="in" data-c="venueSel"><option value="">주소록에서 고르기 (${T('경기장').length}곳)</option>${T('경기장').map(v => `<option ${S.venue === v.이름 ? 'selected' : ''}>${esc(v.이름)}</option>`).join('')}</select>
-      ${inp('venue', '다른 곳이면 여기에 적기')}${inp('addr', '주소 (공문·지도에 쓰여요)')}</div>`
+      ${inp('venue', '다른 곳이면 여기에 적기')}${inp('addr', '주소 (공문·지도에 쓰여요)')}${addrBox()}</div>`
     : `<div class="col"><span class="q">① 어떤 일정이에요?</span><div class="g3">${['스태프일정', '훈련변동', '대회기간'].map(k => `<button class="b ${S.type === k ? 'pick' : ''}" data-a="set" data-k="type" data-v="${k}" style="font-size:13px">${k.replace('일정', ' 일정').replace('변동', ' 변동').replace('기간', ' 기간')}</button>`).join('')}</div>
       <span class="hint">${S.type === '스태프일정' ? '코치진만 보는 일정 (회의·행정·출장)' : S.type === '훈련변동' ? '평소 17:00 훈련과 다른 날 (휴식·이동·자체경기·행사)' : '대회가 열리는 기간 — 달력에 노란 띠로 표시'}</span></div>
     <label class="col"><span class="q">② 제목</span>${S.type === '대회기간' ? inp('tour', '대회 이름') : inp('kind', S.type === '훈련변동' ? '예) 3학년 휴식 / 자체경기' : '예) 코치 회의')}</label>
@@ -132,7 +132,7 @@ function matchWizard(r) {
     ${S.ampm ? `<span class="q" style="margin-top:6px">${S.ampm} 몇 시 몇 분인가요?</span><div class="row wzt"><input class="in" id="wzin" data-m="hh" value="${esc(S.hh)}" inputmode="numeric" maxlength="2" placeholder="0" autocomplete="off"><b>시</b><input class="in" data-m="mm" value="${esc(S.mm)}" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off"><b>분</b></div>
       <span class="hint">분을 비우면 정각으로 들어가요 · 집합 시간은 다음 확인 화면에서 볼 수 있어요</span>${next()}` : '<span class="hint">먼저 오전인지 오후인지 골라 주세요</span>'}`;
   else if (st === 6) body = `<label class="col"><span class="q">경기장 이름</span><input class="in" id="wzin" data-m="venue" data-live="wzVenue" value="${esc(S.venue)}" placeholder="예) 현우스타디움" autocomplete="off" style="height:54px;font-size:18px;font-weight:700"></label><div id="live">${L.wzVenue()}</div>
-    <label class="col"><span class="q">주소 (공문·지도에 쓰여요)</span>${inp('addr', '예) 인천 서구 …', 'autocomplete="off"')}</label>${next()}`;
+    <label class="col"><span class="q">주소 (공문·지도에 쓰여요)</span>${inp('addr', '예) 인천 서구 …', 'autocomplete="off"')}</label>${addrBox()}${next()}`;
   else { const wk = S.date && !isWeekend(S.date), rows = [[1, '경기', S.kind === '대회' ? `대회 · ${S.tour}${S.round ? ' ' + S.round : ''}` : S.kind], [2, '학년', gl(S.gr)], [3, '상대', S.opp], [4, '날짜', mdw(S.date)], [5, '시간', `${S.ampm} ${+S.ko.slice(0, 2) % 12 || 12}시${+S.ko.slice(3) ? ' ' + +S.ko.slice(3) + '분' : ''} 킥오프`], [6, '경기장', S.venue || '미정']];
     body = `<div class="card" style="gap:0;padding:4px 16px">${rows.map(([n, k, v]) => `<button class="wzr" data-a="wzGo" data-s="${n}"><span class="s">${k}</span><b class="f1">${esc(v)}</b><span class="s">고치기 ›</span></button>`).join('')}</div>
       <div class="li"><span class="f1">집합 <b style="font-size:17px">${esc(meet || '-')}</b> <span class="s">${S.meetManual ? '(직접 입력)' : '(킥오프 1시간 10분 전, 자동)'}</span></span>${S.meetManual ? `<input class="in" type="time" data-m="meet" data-c="rerender" value="${esc(S.meet)}" style="width:120px;height:40px"><button class="b xsm" data-a="set" data-k="meetManual" data-v="">자동</button>` : `<button class="b xsm" data-a="meetManual">바꾸기</button>`}</div>
@@ -166,7 +166,39 @@ function wzCheck() {
   if (st === 6 && !(S.addr || '').trim()) { const v = usedVenues().find(x => x.이름 === S.venue.trim()); if (v) S.addr = v.주소; }   // 주소록에 있는 이름이면 주소만 채워 줌
   return true;
 }
-A.wzNext = () => { if (wzCheck()) wzStep(S.step + 1); };
+A.wzNext = async () => {
+  if (!wzCheck()) return;
+  // 경기장 단계에서 주소가 비어 있으면 한 번 자동으로 찾아 봅니다
+  if (S.step === 6 && !(S.addr || '').trim() && S.addrTried !== S.venue.trim()) { await A.addrFind({ quiet: 1 }); if (!(S.addr || '').trim() && (S.addrHits || []).length) return toast('주소 후보가 나왔어요. 맞는 것을 눌러 주세요'); if (S.step !== 6) return; }
+  wzStep(S.step + 1);
+};
+/* 경기장 주소 찾기: config.js 에 카카오 키(FCHW_KAKAO)가 있으면 카카오 장소 검색, 없으면 무료 지도(오픈스트리트맵) */
+let kakaoP = null;
+const kakaoReady = () => kakaoP || (kakaoP = new Promise((res, rej) => { const el = document.createElement('script'); el.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(self.FCHW_KAKAO)}&libraries=services&autoload=false`; el.onload = () => kakao.maps.load(res); el.onerror = () => { kakaoP = null; rej(new Error('kakao')); }; document.head.appendChild(el); }));
+async function addrSearch(q) {
+  if (self.FCHW_KAKAO) {
+    try { await kakaoReady(); const r = await new Promise(res => new kakao.maps.services.Places().keywordSearch(q, (d, st) => res(st === kakao.maps.services.Status.OK ? d : []), { size: 5 }));
+      const out = r.map(x => ({ name: x.place_name, addr: x.road_address_name || x.address_name })).filter(x => x.addr); if (out.length) return out; } catch (e) { /* 아래 무료 지도로 */ }
+  }
+  const osm = async t => { const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=5&q=${encodeURIComponent(t)}`)).json();
+    return j.map(x => { const a = x.address || {}, tail = a.road ? [a.road, a.house_number] : [a.quarter || a.suburb || a.city_district || a.village];
+      return { name: x.name || t, addr: [...new Set([a.province || a.state, a.city || a.county || a.town, a.borough, ...tail].filter(Boolean))].join(' '), ok: !!(a.road || tail[0]) }; }).filter(x => x.ok && x.addr); };
+  let out = await osm(q);
+  if (!out.length) { const base = q.replace(/\s*(보조\s*\d*\s*구장|보조\s*경기장|인조잔디\s*구장|운동장|축구장|구장)\s*$/, '').trim(); if (base && base !== q && base.length >= 3) out = await osm(base); }
+  const seen = new Set(); return out.filter(x => !seen.has(x.addr) && seen.add(x.addr));
+}
+A.addrFind = async d => {
+  const q = (S.venue || '').trim(), key = curKey; if (!q) return toast('경기장 이름을 먼저 적어 주세요');
+  S.addrTried = q; if (!(d && d.quiet)) toast('주소를 찾는 중…');
+  let hits = []; try { hits = await addrSearch(q); } catch (e) { if (!(d && d.quiet)) toast('주소 검색에 연결하지 못했어요'); return; }
+  if (key !== curKey || (S.venue || '').trim() !== q) return;
+  S.addrHits = hits;
+  if (hits.length === 1 && hits[0].name.replace(/\s/g, '').includes(q.replace(/\s/g, ''))) { S.addr = hits[0].addr; S.addrHits = []; toast('주소를 찾아 넣었어요. 맞는지 한 번 봐 주세요'); }
+  else if (!hits.length && !(d && d.quiet)) toast('주소를 못 찾았어요. 직접 적어 주세요');
+  render();
+};
+A.addrPick = d => { S.addr = d.v; S.addrHits = []; render(); };
+const addrBox = () => `<button type="button" class="b sm" data-a="addrFind">주소 자동으로 찾기</button>${(S.addrHits || []).length ? `<div class="col" style="gap:6px"><span class="hint">찾은 주소 — 맞는 것을 누르면 들어가요</span>${S.addrHits.map(h => `<button type="button" class="b wzo row2" data-a="addrPick" data-v="${esc(h.addr)}">${esc(h.name)}<small>${esc(h.addr)}</small></button>`).join('')}</div>` : ''}`;
 A.wzBack = () => { if (S.step > 1) wzStep(S.step - 1); else history.back(); };
 /** 전에 쓴 경기장(주소록 + 지난 일정) 가운데 적은 글자가 들어간 것 */
 function usedVenues() {
@@ -179,7 +211,7 @@ L.wzVenue = () => {
   const hit = usedVenues().filter(v => v.이름.replace(/\s/g, '').includes(q) && v.이름 !== S.venue.trim()).slice(0, 5);
   return hit.length ? `<div class="col" style="gap:6px"><span class="hint">전에 쓴 경기장 — 누르면 이름과 주소가 들어가요</span>${hit.map(v => `<button class="b wzo row2" data-a="wzVenue" data-v="${esc(v.이름)}">${esc(v.이름)}${v.주소 ? `<small>${esc(v.주소)}</small>` : ''}</button>`).join('')}</div>` : '';
 };
-A.wzVenue = d => { const v = usedVenues().find(x => x.이름 === d.v); S.venue = d.v; S.addr = v ? v.주소 : ''; render(); };
+A.wzVenue = d => { const v = usedVenues().find(x => x.이름 === d.v); S.venue = d.v; S.addr = v ? v.주소 : ''; S.addrHits = []; S.addrTried = ''; render(); };
 A.wzGo = d => wzStep(+d.s);
 A.wzAmpm = d => { S.ampm = d.v; render(); const el = $('#wzin'); if (el && !el.value) el.focus(); };
 A.wzPick = d => {
