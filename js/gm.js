@@ -114,10 +114,10 @@ R.gm = r => {
   return bar('공문 만들기', `#/event/${e.id}`, '경기') + `<div class="pg">
     <div class="card"><div class="sb"><b style="font-size:16px">${mdw(e.날짜)} vs ${esc(e.상대 || '미정')}</b><span class="s">${esc(e.종류)} · ${gl(e.학년)}</span></div>
       <span class="s">공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</span></div>
-    <button class="b pri" data-a="schedShare">밴드에 올리기 (공유)</button>
-    <div class="g2"><button class="b sm" data-a="schedSave">이미지로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
-    <button class="b gold" data-a="gmHwp">한글(.hwp) 파일로 받기</button>
-    ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>한글 파일은 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
+    <button class="b pri" data-a="gmHwp">밴드에 올리기 (한글 파일)</button>
+    <div class="g2"><button class="b sm" data-a="gmHwp" data-dl="1">한글 파일로 저장</button><button class="b sm" data-a="schedSave">그림으로 저장</button></div>
+    <button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button>
+    ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>밴드에 올리려면 한글 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
     ${i.tel && i.seal || !gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
     <div id="schedbox" class="schedbox"><span class="s">그리는 중…</span></div>
     <div class="card"><span class="h">내용 고치기</span>
@@ -149,13 +149,14 @@ A.gmSch = () => {
   else { S.to = gmSchool(S.sch); S.stu = gmPlayers(e).filter(p => p.학교 === S.sch).map(p => `${p.학년}학년 O반 ${p.이름}`).join(', '); }
   render();
 };
-function gmSend(blob, name) {
+function gmSend(blob, name, dlOnly) {
   const file = new File([blob], name, { type: blob.type });
   const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  if (dlOnly) { dl(); return toast('한글 파일로 저장했어요'); }
   if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, '') }).catch(e => { if (e && e.name !== 'AbortError') { dl(); toast('공유가 안 돼서 파일로 저장했어요'); } });
-  dl(); toast('파일로 저장했어요. 밴드 글쓰기에서 파일 첨부로 올려 주세요');
+  dl(); toast('이 기기는 바로 공유가 안 돼서 파일로 저장했어요. 밴드 글쓰기에서 파일 첨부로 올려 주세요');
 }
-A.gmHwp = async () => {
+A.gmHwp = async d => {
   const e = byId('일정', parse().a[0]), t = gmTpl();
   if (!t) { toast('먼저 한글 틀 파일을 등록해 주세요'); location.hash = `#/gm-set?b=${e.id}`; return; }
   try {
@@ -163,7 +164,7 @@ A.gmHwp = async () => {
     try { const big = gmDraw(o), k = document.createElement('canvas'); k.width = 724; k.height = 1024; k.getContext('2d').drawImage(big, 0, 0, 724, 1024); prv = new Uint8Array(await (await new Promise(r => k.toBlob(r, 'image/png'))).arrayBuffer()); } catch (err) { /* 미리보기 그림은 틀 것 그대로 */ }
     const i = LS.get(GMK, {});
     const out = await HWP.fill(unb64(t.d), { ...o, dow: DOW[dow(e.날짜)], tel: i.tel || '', main: i.main || '', email: i.email || '', addr: i.addr || '', prv });
-    gmSend(new Blob([out], { type: 'application/x-hwp' }), `${e.날짜.slice(5).replace('-', '')} ${S.word} ${e.상대 || ''}.hwp`.replace(/[\\/:*?"<>|]/g, ''));
+    gmSend(new Blob([out], { type: 'application/x-hwp' }), `${e.날짜.slice(5).replace('-', '')} ${S.word} ${e.상대 || ''}.hwp`.replace(/[\\/:*?"<>|]/g, ''), !!(d && d.dl));
   } catch (err) { console.warn(err); toast(err && err.message ? err.message : '한글 파일을 만들지 못했어요'); }
 };
 A.gmDone = () => {
