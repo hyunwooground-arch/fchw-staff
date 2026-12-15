@@ -116,6 +116,10 @@ R.gm = r => {
       <span class="s">공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</span></div>
     <button class="b pri" data-a="gmHwp">밴드에 올리기 (한글 파일)</button>
     <div class="g2"><button class="b sm" data-a="gmHwp" data-dl="1">한글 파일로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
+    ${S.hwpSaved ? `<div class="card" style="background:var(--grnbg);border-color:#cfe6d9"><b>✓ 폰에 저장했어요 · ${esc(S.hwpSaved)}</b>
+      ${S.hwpWhy ? '<span class="s">이 폰의 브라우저는 한글 파일을 밴드로 바로 넘기는 것을 막아 둬서, 밴드에서 파일을 골라 붙여야 해요.</span>' : ''}
+      <span class="s">밴드 열기 → 글쓰기 → 파일 첨부 → 방금 저장한 파일(다운로드 폴더 맨 위)</span>
+      <a class="b pri" href="https://band.us/" target="_blank" rel="noopener">밴드 열기</a></div>` : ''}
     <span class="hint">아래 그림은 미리보기예요. 밴드에는 한글(.hwp) 파일로만 올라가요.</span>
     ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>밴드에 올리려면 한글 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
     ${i.tel && i.seal || !gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
@@ -150,10 +154,11 @@ A.gmSch = () => {
 };
 function gmSend(blob, name, dlOnly) {
   const file = new File([blob], name, { type: blob.type });
-  const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
-  if (dlOnly) { dl(); return toast('한글 파일로 저장했어요'); }
-  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, '') }).catch(e => { if (e && e.name !== 'AbortError') { dl(); toast('공유가 안 돼서 파일로 저장했어요'); } });
-  dl(); toast('이 기기는 바로 공유가 안 돼서 파일로 저장했어요. 밴드 글쓰기에서 파일 첨부로 올려 주세요');
+  const dl = why => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); S.hwpSaved = name; S.hwpWhy = why; render(); };
+  if (dlOnly) return dl('');
+  // 안드로이드 크롬·삼성 인터넷은 웹에서 한글 파일 공유를 막아 둬서, 그때는 저장 후 밴드에서 첨부하도록 안내합니다.
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name.replace(/\.\w+$/, '') }).catch(e => { if (e && e.name !== 'AbortError') dl('block'); });
+  dl('block');
 }
 A.gmHwp = async d => {
   const e = byId('일정', parse().a[0]), t = gmTpl();
