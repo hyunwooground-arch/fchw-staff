@@ -104,7 +104,7 @@ R.gm = r => {
     const up = events().filter(x => isMatch(x) && x.날짜 >= today()).sort((a, b) => (a.날짜 + a.킥오프).localeCompare(b.날짜 + b.킥오프));
     const i = gmInfo();
     return bar('공문 만들기', '#/more', '메뉴') + `<div class="pg">
-      <span class="hint">경기를 고르면 지금 쓰는 양식 그대로 공문이 만들어져요. 그림으로 저장하거나 밴드에 바로 올릴 수 있어요.</span>
+      <span class="hint">경기를 고르면 지금 쓰는 양식 그대로 한글(.hwp) 공문이 만들어져요. 밴드에 한글 파일로 올릴 수 있어요.</span>
       ${up.length ? up.map(x => { const st = x.공문상태 || '미처리', c = st === '완료' ? 'grn' : st === '불필요' ? 'mut' : 'amb'; return `<a class="li" href="#/gm/${x.id}"><div class="f1 col" style="gap:0"><b>${mdw(x.날짜)} vs ${esc(x.상대 || '미정')}</b><span class="s">${esc([x.킥오프, x.경기장, gl(x.학년)].filter(Boolean).join(' · '))}</span></div><span class="s ${c}" style="font-weight:900">${st === '완료' ? '✓ ' + esc(x.공문번호 || '완료') : st} ›</span></a>`; }).join('') : '<div class="empty">다가오는 경기가 없어요</div>'}
       <a class="li" href="#/gm-set"><div class="f1 col" style="gap:0"><b>공문 기본 정보</b><span class="s">${gmTpl() ? '한글 틀 등록됨' : '한글 틀 없음'} · ${i.tel ? '연락처' : '연락처 없음'} · ${i.seal ? '직인' : '직인 없음'}</span></div><span class="s navy" style="font-weight:900">${i.tel && i.seal && gmTpl() ? '고치기' : '넣기'} ›</span></a></div>`;
   }
@@ -115,8 +115,8 @@ R.gm = r => {
     <div class="card"><div class="sb"><b style="font-size:16px">${mdw(e.날짜)} vs ${esc(e.상대 || '미정')}</b><span class="s">${esc(e.종류)} · ${gl(e.학년)}</span></div>
       <span class="s">공문 ${esc(e.공문상태 || '미처리')}${e.공문번호 ? ' · ' + esc(e.공문번호) : ''}</span></div>
     <button class="b pri" data-a="gmHwp">밴드에 올리기 (한글 파일)</button>
-    <div class="g2"><button class="b sm" data-a="gmHwp" data-dl="1">한글 파일로 저장</button><button class="b sm" data-a="schedSave">그림으로 저장</button></div>
-    <button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button>
+    <div class="g2"><button class="b sm" data-a="gmHwp" data-dl="1">한글 파일로 저장</button><button class="b sm ${e.공문상태 === '완료' && e.공문번호 === S.no ? 'on' : ''}" data-a="gmDone">${e.공문상태 === '완료' && e.공문번호 === S.no ? '✓ 완료로 기록됨' : '공문 완료로 기록'}</button></div>
+    <span class="hint">아래 그림은 미리보기예요. 밴드에는 한글(.hwp) 파일로만 올라가요.</span>
     ${gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>밴드에 올리려면 한글 틀을 한 번 등록해야 해요</b><span class="s">기존 공문 한글 파일 하나를 고르면 연락처 · 직인도 같이 들어와요</span></div><span class="s navy" style="font-weight:900">등록 ›</span></a>`}
     ${i.tel && i.seal || !gmTpl() ? '' : `<a class="note row" href="#/gm-set?b=${e.id}"><div class="f1 col" style="gap:2px"><b>${[i.tel ? '' : '담당자 연락처', i.seal ? '' : '직인'].filter(Boolean).join('와 ')}이 아직 없어요</b><span class="s">한 번만 넣어 두면 이 폰에서 계속 써요</span></div><span class="s navy" style="font-weight:900">넣기 ›</span></a>`}
     <div id="schedbox" class="schedbox"><span class="s">그리는 중…</span></div>
@@ -139,8 +139,7 @@ R.gm.after = () => {
   Promise.race([Promise.all([fonts, gmLoad('head', 'img/gm-head.png'), gmLoad('mark', 'img/gm-mark.png'), gmLoad('seal', i.seal)]), new Promise(r => setTimeout(r, 3000))]).then(() => {
     if (parse().name !== 'gm' || key !== gmKey() || !$('#schedbox')) return;
     const cv = gmDraw(gmOpts(e));
-    schedName = `FC현우 공문 ${S.no} ${e.날짜.slice(5).replace('-', '')} ${e.상대 || ''}.png`.replace(/[\\/:*?"<>|]/g, '');
-    cv.toBlob(b => { if (key !== gmKey() || !$('#schedbox')) return; schedBlob = b; const img = new Image(); img.alt = '공문 미리보기'; img.src = URL.createObjectURL(b); $('#schedbox').replaceChildren(img); }, 'image/png');
+    cv.toBlob(b => { if (key !== gmKey() || !$('#schedbox')) return; const img = new Image(); img.alt = '공문 미리보기'; img.src = URL.createObjectURL(b); $('#schedbox').replaceChildren(img); }, 'image/png');
   });
 };
 A.gmSch = () => {

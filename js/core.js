@@ -288,7 +288,12 @@ const pushState = () => !pushSupported() ? 'none' : Notification.permission === 
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.fchwOpen) { location.hash = e.data.fchwOpen; refresh(true); } });
 
 async function boot() {
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // 새 버전이 깔리면 한 번 자동으로 새로 열어 옛 화면이 남지 않게 합니다.
+    const had = !!navigator.serviceWorker.controller; let done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  }
   if (!API && !DB) { try { await loadAll(); } catch (e) { DB = null; } }
   render();
   if (API && ME && DB) refresh(true);
