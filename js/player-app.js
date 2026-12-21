@@ -6,9 +6,11 @@ const hasGrade = (list, g) => !list || list.split(',').includes(String(g));
 const meId = () => ME.id;
 let freshAt = 0, freshing = false;
 
+/** 방금 저장한 것이 보내지는 중이면 끝날 때까지 기다린다 */
+async function sent() { await flush(); for (let i = 0; i < 60 && syncing; i++) await new Promise(r => setTimeout(r, 250)); if (OUT.length) await flush(); }
 /** 서버에서 새로 받아 다시 그린다. 글을 쓰는 중이면 화면은 그대로 둔다 */
 async function fresh() {
-  await flush(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요');
+  await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요');
   await loadAll(); freshAt = Date.now();
   if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render();
 }
@@ -17,7 +19,7 @@ const autoFresh = () => { if (!API || !ME || freshing || Date.now() - freshAt < 
 async function act(body, done) {
   if (!API) { toast('체험 모드에서는 안 돼요'); return false; }
   if (S.busy) return false; S.busy = true;
-  try { await flush(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); await api({ user: ME.이름, ...body }); await loadAll(); freshAt = Date.now(); if (done) toast(done); S.busy = false; return true; }
+  try { await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); await api({ user: ME.이름, ...body }); await loadAll(); freshAt = Date.now(); if (done) toast(done); S.busy = false; return true; }
   catch (e) { S.busy = false; toast(e.message || '실패했어요'); return false; }
 }
 
