@@ -31,8 +31,8 @@ const COLS = {
   불참: ['id', '선수id', '시작일', '종료일', '사유', '부위', '메모', '연락받은사람', '취소', '작성시각'],
   측정: ['id', '선수id', '날짜', '키', '몸무게', '입력자'],
   엔트리: ['id', '일정id', '포메이션', '선발', '후보', '데려갈선수', '수정자', '수정시각'],
-  참가대회: ['id', '대회명', '시작일', '종료일', '학년', '서류항목', '마감일', '일정id', '수정자', '팀참가신청일'],
-  서류제출: ['id', '대회id', '선수id', '서류', '제출', '수정자', '수정시각'],
+  참가대회: ['id', '대회명', '시작일', '종료일', '학년', '서류항목', '마감일', '일정id', '수정자', '팀참가신청일', '창상태'],
+  서류제출: ['id', '대회id', '선수id', '서류', '제출', '수정자', '수정시각', '상태', '반려사유', '파일id', '올린시각'],
   회비: ['id', '선수id', '연월', '납부', '수정자', '수정시각'],
   수금항목: ['id', '이름', '금액', '대상학년', '대상선수', '마감일', '작성자'],
   수금납부: ['id', '항목id', '선수id', '납부', '수정자', '수정시각'],
@@ -42,8 +42,17 @@ const COLS = {
   설정: ['키', '값'],
   수익거래: ['id', '날짜', '구분', '분류', '금액', '메모', '작성자', '작성시각', '수정자', '수정시각'],
   수익잔액: ['id', '날짜', '잔액', '메모', '작성자', '작성시각'],
-  수익월: ['id', '월', '월말잔액', '입금', '출금', '부족분', '비고', '수정자', '수정시각']
+  수익월: ['id', '월', '월말잔액', '입금', '출금', '부족분', '비고', '수정자', '수정시각'],
+  선수계정: ['id', '선수id', '가입', '잠김', '틀린횟수', '가입시각', '마지막로그인'],
+  경기보고서: ['id', '일정id', '선수id', '목표', '잘한것_개인', '못한것_개인', '잘한것_팀', '못한것_팀', '작성시각'],
+  보고서댓글: ['id', '보고서id', '스태프id', '이름', '내용', '작성시각'],
+  보고서반응: ['id', '보고서id', '스태프id', '이모지', '수정시각'],
+  보고서확인: ['id', '보고서id', '스태프id', '확인시각'],
+  개인운동: ['id', '선수id', '날짜', '내용', '파일id', '삭제예정일', '작성시각'],
+  개인운동반응: ['id', '운동id', '스태프id', '이모지', '수정시각']
 };
+// 선수가 쓴 글은 이 기기에 저장해 두지 않고, 열 때마다 서버에서 받는다
+const NOSAVE = ['선수계정', '경기보고서', '보고서댓글', '보고서반응', '보고서확인', '개인운동', '개인운동반응'];
 const TABS = Object.keys(COLS);
 const API = (self.FCHW_API || '').trim();
 const FB = self.FCHW_FIREBASE || null, FB_VER = '10.14.1';
@@ -60,7 +69,7 @@ let syncing = false, lastLoad = LS.get('fchw.loaded', '');
 const T = t => (DB && DB[t]) || [];
 const byId = (t, id) => T(t).find(r => r.id === id);
 const setting = (k, d = '') => { const r = T('설정').find(x => x.키 === k); return r && r.값 !== '' ? r.값 : d; };
-function persist() { LS.set('fchw.db', DB); }
+function persist() { const o = { ...DB }; NOSAVE.forEach(t => { delete o[t]; }); LS.set('fchw.db', o); }
 
 /** 한 행 저장(추가·수정). id가 없으면 새로 만듭니다. */
 function save(tab, row) {
@@ -95,10 +104,11 @@ function queue(op) {
 async function api(body) {
   const pin = LS.get('fchw.pw', '');
   const r = body
-    ? await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin, ...body }), redirect: 'follow' })
-    : await fetch(`${API}?pin=${encodeURIComponent(pin)}&t=${Date.now()}`, { redirect: 'follow' });
+    ? await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin, dev: LS.get('fchw.dev', ''), ...body }), redirect: 'follow' })
+    : await fetch(`${API}?pin=${encodeURIComponent(pin)}&dev=${encodeURIComponent(LS.get('fchw.dev', ''))}&t=${Date.now()}`, { redirect: 'follow' });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || '서버 오류');
+  if (j.dev) LS.set('fchw.dev', j.dev);   // 이 폰은 확인된 기기라는 표(다른 사람이 비밀번호를 여러 번 틀려도 안 막힘)
   return j;
 }
 async function flush() {
@@ -245,7 +255,7 @@ A.login = async () => {
   const pw = $('#pw') ? $('#pw').value : '';
   if (API && !pw) return toast('비밀번호를 넣어 주세요');
   try { toast('불러오는 중…'); await loadAll(pw); render(); }
-  catch (e) { DB = null; LS.del('fchw.pw'); toast(API ? '비밀번호가 다르거나 연결이 안 돼요' : '자료를 못 읽었어요 · ' + e.message); }
+  catch (e) { DB = null; LS.del('fchw.pw'); toast(API ? (/비밀번호|막혔/.test(e.message) ? e.message : '연결이 안 돼요') : '자료를 못 읽었어요 · ' + e.message); }
 };
 A.pickMe = d => { const s = byId('스태프', d.id); ME = { id: s.id, 이름: s.이름, 역할: s.역할 }; LS.set('fchw.me', ME); location.hash = '#/'; render(); };
 A.logout = () => {

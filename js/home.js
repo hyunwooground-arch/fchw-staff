@@ -35,6 +35,7 @@ const HI = {
   team: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 2.7-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="8" r="2.3"/><path d="M16.5 13.5c2.2.2 3.6 1.5 4 4"/>',
   doc: '<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14 3.5V8h4M9 12.5h6M9 16h4"/>',
   goal: '<path d="M4 19V7h16v12"/><path d="M4 11h16M9.3 7v12M14.7 7v12M4 15h16"/>', play: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>',
+  pen: '<path d="M5 19.500l1-4L16.500 5a1.800 1.800 0 0 1 2.500 2.500L8.500 18z"/><path d="M14.500 7l2.500 2.500"/>', run: '<circle cx="15" cy="5" r="2"/><path d="M6 10l4-2 4 2-2 5 4 2v4M12 15l-3 2-3 .5M14 10l2 2h3"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/>',
   won: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 9.5l1.8 5.5 2.7-5 2.7 5 1.8-5.5M7 12h10"/>'
 };
@@ -131,7 +132,8 @@ R.home = () => {
   const nUp = events().filter(e => isMatch(e) && e.날짜 >= td && e.날짜 <= addDays(td, 14)).length;
   const tiles = [['pitch', '경기장', '#1f8a4c', '#/cal', '', nUp ? `2주 안 ${nUp}경기` : '월간 일정'], ['team', '선수단', '#2f6fde', '#/players', inj, inj ? `부상·질병 ${inj}명` : `${players().length}명`],
     ['doc', '서류', '#c77a12', '#/docs', nDoc, nDoc ? `준비 중 ${nDoc}개` : '대회 서류'], ['won', '회비', '#0e8f9c', '#/fees', nFee, nFee ? `${+m.slice(5)}월 미납 ${nFee}명` : `${+m.slice(5)}월 완납`],
-    ['goal', '풋살장', '#7a45c9', '#/futsal', '', `월세 목표 ${f.pct}%`], ['play', '영상실', '#d1445a', '#/videos', '', `영상 ${T('영상').length}개`]];
+    ['goal', '풋살장', '#7a45c9', '#/futsal', '', `월세 목표 ${f.pct}%`], ['play', '영상실', '#d1445a', '#/videos', '', `영상 ${T('영상').length}개`],
+    ['pen', '경기보고서', '#3f5bd9', '#/reports', newReports().length || '', newReports().length ? `새 글 ${newReports().length}개` : '선수 보고서'], ['run', '개인운동', '#2b8a6e', '#/works', '', `오늘 ${new Set(T('개인운동').filter(w => w.날짜 === td).map(w => w.선수id)).size}명`]];
   return `<div class="home">
     <div class="htop"><div><small>${+td.slice(5, 7)}월 ${+td.slice(8)}일 ${DOW[dow(td)]}요일</small><b>안녕하세요, ${esc(ME.이름)} 선생님</b></div><a class="hem" href="#/more" aria-label="메뉴"><img src="icon-192.png" alt=""></a></div>
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
@@ -174,7 +176,7 @@ R.more = () => {
   const inj = absOn(td).filter(a => a.사유 === '부상').length;
   const menu = [
     ['cal', '월간일정', `이번 주 일정 ${wk}개`, '#/cal', '#1f8a4c'], ['doc', '스케줄표 만들기', '주간 · 월간 → 밴드', '#/sched', '#1c2a4d'], ['doc', '공문 만들기', '학교 협조 공문 → 밴드', '#/gm', '#a4680f'], ['team', '선수단', `${ps.length}명${inj ? ' · 부상 ' + inj : ''}`, '#/players', '#2f6fde'],
-    ['play', '경기 다시보기', `영상 ${T('영상').length}개`, '#/videos', '#d1445a'], ['doc', '참가대회 서류', `신청 중 ${T('참가대회').filter(t => !tourClosed(t)).length}개`, '#/docs', '#c77a12'],
+    ['play', '경기 다시보기', `영상 ${T('영상').length}개`, '#/videos', '#d1445a'], ['pen', '경기보고서', `새 글 ${newReports().length}개`, '#/reports', '#3f5bd9'], ['run', '개인운동', '날짜별 보기', '#/works', '#2b8a6e'], ['doc', '참가대회 서류', `신청 중 ${T('참가대회').filter(t => !tourClosed(t)).length}개`, '#/docs', '#c77a12'],
     ['won', '회비 · 수금', `${+m.slice(5)}월 ${ps.length - feeUnpaid(m)}/${ps.length}`, '#/fees', '#0e8f9c'], ['goal', '풋살장 정산', `${f.pct}%${f.need > 0 ? ' · ' + won(f.need) + '원 더 필요' : ''}`, '#/futsal', '#7a45c9'],
     ['check', '할 일', `내 할 일 ${myTodos().length}개`, '#/todos', '#15171c'], ['pin', '경기장 주소록', `${T('경기장').length}곳`, '#/venues', '#6f727b']
   ];

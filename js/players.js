@@ -5,6 +5,7 @@ R.players = () => {
   return bar(`선수단 ${players().length}명`, '#/', '홈') + `<div class="pg">
     <div class="tabs">${[['', '전체'], ['3', '3학년'], ['2', '2학년'], ['1', '1학년'], ['졸업', '졸업생']].map(([v, l]) => btn(l, 'g', v, S.g, 'sm')).join('')}</div>
     <input class="in" data-m="q" data-live="players" value="${esc(S.q)}" placeholder="이름·배번 검색" type="search">
+    <a class="b sm" href="#/accounts">선수 앱 계정${T('선수계정').some(a => a.잠김 === 'Y') ? ' · <b class="red">잠긴 선수 있음</b>' : ''}</a>
     <div id="live" class="col" style="gap:8px">${L.players()}</div></div><a class="fab" href="#/player-edit/new" aria-label="선수 추가">+</a>`;
 };
 /** 명단에서 빠진 선수: 비고 맨 앞의 [졸업 2026] · [탈퇴 2026-12] 표시로 구분 */

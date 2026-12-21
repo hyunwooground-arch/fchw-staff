@@ -3,7 +3,7 @@
 const BASE_DOCS = ['학교장확인서', '학폭서약서'];
 R.docs = () => {
   const card = t => { const p = docProgress(t), closed = tourClosed(t), col = closed || p.pct >= 100 ? 'var(--grn)' : 'var(--gold)';
-    return `<a class="card" href="#/doc/${t.id}" style="${closed ? 'opacity:.75' : ''}"><b style="font-size:15px">${esc(t.대회명)}</b>
+    return `<a class="card" href="#/doc/${t.id}" style="${closed ? 'opacity:.75' : ''}"><div class="sb" style="align-items:center"><b style="font-size:15px">${esc(t.대회명)}</b>${winTag(t)}</div>
       ${t.팀참가신청일 ? `<span class="s amb" style="font-weight:900">팀 참가신청 ${md(t.팀참가신청일)}${closed ? '' : ' · ' + ddayLabel(t.팀참가신청일)}</span>` : ''}
       <span class="s">${t.시작일 ? `${mdw(t.시작일)} ~ ${mdw(t.종료일 || t.시작일)} · ` : ''}${gl(t.학년)}${t.마감일 ? ' · 선수등록 마감 ' + mdw(t.마감일) : ''}</span>
       <div class="row"><div class="bar"><i style="width:${Math.max(p.pct, 2)}%;background:${col}"></i></div><span class="xs nw">서류 제출 ${p.done}/${p.total}건</span></div></a>`; };
@@ -51,14 +51,16 @@ R.doc = r => {
       <div class="sb"><span>제출 현황</span><b>${p.done} / ${p.total}건</b></div><div class="bar" style="height:8px"><i style="height:8px;width:${p.pct}%;background:var(--grn)"></i></div>
       <div class="tabs">${btn('전체', 'only', '', S.only, 'sm')}${btn(`미제출 ${miss.length}명`, 'only', '1', S.only, 'sm')}</div></div>
     <div class="card" style="padding:10px;gap:4px"><div style="display:grid;grid-template-columns:${cols};gap:4px;align-items:center"><span class="s" style="font-weight:900;padding-left:4px">선수</span>${p.docs.map(d => `<button class="s" data-a="docItemDel" data-d="${esc(d)}" style="border:0;background:none;font-weight:900;text-align:center;word-break:keep-all">${esc(d)}</button>`).join('')}
-      ${list.map(x => `<span class="el" style="font-size:13px;padding-left:4px"><b class="navy">${esc(x.배번)}</b> ${esc(x.이름)}</span>${p.docs.map(d => { const y = ok(x.id, d); return `<button class="b sm" data-a="docTog" data-p="${x.id}" data-d="${esc(d)}" style="border-width:1px;font-size:16px;font-weight:900;border-color:${y ? '#cfe6d9' : '#f0c9c4'};background:${y ? 'var(--grnbg)' : 'var(--redbg)'};color:${y ? 'var(--grn)' : 'var(--red)'}">${y ? '✓' : '✗'}</button>`; }).join('')}`).join('')}</div>
+      ${list.map(x => `<span class="el" style="font-size:13px;padding-left:4px"><b class="navy">${esc(x.배번)}</b> ${esc(x.이름)}</span>${p.docs.map(d => docCell(t.id, x, d)).join('')}`).join('')}</div>
       ${list.length ? '' : '<div class="empty">모두 제출했어요 ✓</div>'}<span class="hint">칸을 누르면 ✓/✗ 바뀜 · 서류 이름을 누르면 항목 삭제</span></div>
+    ${tourPanel(t, p)}
     ${miss.length ? `<div class="card"><span class="h">미제출 보호자에게 문자 보내기 · ${miss.length}명</span><div style="background:var(--bg);border-radius:10px;padding:10px;font-size:13px" id="smsmsg">${esc(msg)}</div>
       <div class="g2"><a class="b on" href="${esc(sms)}">💬 단체 문자 보내기</a><button class="b" data-a="copyMsg">문구 복사</button></div><span class="hint">문자 앱이 열리면서 미제출 선수 보호자 번호(${nums.length}명)가 받는 사람에 들어가요 · 문구는 고쳐서 보내도 돼요</span></div>` : ''}
     <div class="row">${inp('nd', '서류 항목 추가 (예: 건강검진서)')}<button class="b on" data-a="docItemAdd" style="flex:none;padding:0 16px">추가</button></div>
     <button class="b dan sm" data-a="tourDel" data-id="${t.id}">이 참가대회 지우기</button></div>`;
 };
-A.docTog = d => { const tid = parse().a[0], s = docRow(tid, d.p, d.d); save('서류제출', s ? { ...s, 제출: s.제출 === 'Y' ? 'N' : 'Y' } : { 대회id: tid, 선수id: d.p, 서류: d.d, 제출: 'Y' }); render(); };
+R.docs.after = R.doc.after = same => { if (!same) autoFresh(); };
+A.docTog = d => { const tid = parse().a[0], s = docRow(tid, d.p, d.d); save('서류제출', s ? { ...s, 제출: s.제출 === 'Y' ? 'N' : 'Y', 상태: '', 반려사유: '' } : { 대회id: tid, 선수id: d.p, 서류: d.d, 제출: 'Y' }); render(); };
 A.docItemAdd = () => { const t = byId('참가대회', parse().a[0]), n = (S.nd || '').trim(), docs = J(t.서류항목); if (!n) return toast('서류 이름을 적어 주세요'); if (docs.includes(n)) return toast('이미 있는 항목이에요'); save('참가대회', { ...t, 서류항목: JSON.stringify([...docs, n]) }); S.nd = ''; render(); };
 A.docItemDel = d => { const t = byId('참가대회', parse().a[0]); if (!confirm(`"${d.d}" 항목을 뺄까요? (체크한 기록은 남아 있어요)`)) return; save('참가대회', { ...t, 서류항목: JSON.stringify(J(t.서류항목).filter(x => x !== d.d)) }); render(); };
 A.copyMsg = async () => { try { await navigator.clipboard.writeText($('#smsmsg').textContent); toast('문구를 복사했어요'); } catch (e) { toast('복사가 안 돼요 · 길게 눌러 복사해 주세요'); } };

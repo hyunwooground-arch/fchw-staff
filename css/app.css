@@ -242,3 +242,10 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .hstage .hm b{display:block;margin:0;font-size:15.5px;-webkit-line-clamp:1}.hstage .hm small{margin:0;font-size:11.5px;-webkit-line-clamp:1}
 .hm .ar{color:var(--hsub);font-size:18px;flex:none}
 .hstage.multi.n3 .hm{padding:6px 12px}.hstage.multi.n3 .hm .t{font-size:27px;min-width:70px}.hstage.multi.n3 .hms{gap:6px;margin-top:9px}.hstage.multi.n3 .hm b{font-size:14px}
+
+/* 선수 앱 관리 */
+.shot{border:0;padding:0;width:100%;border-radius:12px;background:var(--bg);overflow:hidden;display:grid;place-items:center}.shot img{display:block;max-width:100%;object-fit:contain}
+.shotbig{position:fixed;inset:0;z-index:80;background:#000;overflow:auto}.shotbig img{display:block;width:100%;max-width:900px;margin:0 auto}.shotbig.big img{width:220%;max-width:none}.shotbig button{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));height:44px;padding:0 16px;border-radius:22px;border:0;background:rgba(20,22,28,.85);color:#fff;font-weight:700}
+.rep{display:flex;flex-direction:column;gap:8px;position:relative}.rep p,.cmt p{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.rep.fold{max-height:190px;overflow:hidden}.rep.fold:after{content:'';position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,#fff)}
+.cmt{border-top:1px solid var(--line);padding-top:8px}
+.emo{display:flex;gap:6px}.emo button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;gap:4px}.emo button b{font-size:12px}.emo button.on{border:2px solid var(--gold);background:var(--ambbg)}
