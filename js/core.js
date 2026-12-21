@@ -127,7 +127,7 @@ const rowsOf = l => l.map(r => { const o = {}; for (const k in r) o[k] = r[k] ==
 const typing = () => /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
 /** 선수 앱 자료(서류·보고서·개인운동·계정)만 받는다 */
 let liveAt = 0, liveJob = null, liveErr = false;
-function setLive(l) { for (const t in l) DB[t] = rowsOf(l[t]); DB.설정 = DB.설정.filter(r => r.키 !== '팀비밀번호'); liveAt = Date.now(); persist(); }
+function setLive(l) { for (const t in l) DB[t] = rowsOf(l[t]); DB.설정 = DB.설정.filter(r => r.키 !== '팀비밀번호'); liveAt = Date.now(); keepMine(); persist(); }
 function loadLive() { return liveJob = liveJob || api({ act: 'live' }).then(j => { liveErr = false; setLive(j.live); }).catch(e => { liveErr = true; throw e; }).finally(() => { liveJob = null; }); }
 async function loadAll(pw) {
   if (API) {

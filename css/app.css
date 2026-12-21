@@ -255,3 +255,4 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .skp{width:100%;align-self:stretch;min-height:180px;display:block}
 @keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.sk i,.skp{animation:none}}
+.emo button{transition:transform .12s;touch-action:manipulation}.emo button:active{transform:scale(.9)}

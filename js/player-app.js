@@ -21,8 +21,30 @@ const autoFresh = () => { if (!API || !ME || liveJob || Date.now() - liveAt < 20
 async function act(body, done) {
   if (!API) { toast('체험 모드에서는 안 돼요'); return false; }
   if (S.busy) return false; S.busy = true;
-  try { await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); const j = await api({ user: ME.이름, live: 1, ...body }); if (liveJob) await liveJob.catch(() => {}); setLive(j.live); if (done) toast(done); S.busy = false; return true; }
+  try { await CHAIN; await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); const j = await api({ user: ME.이름, live: 1, ...body }); if (liveJob) await liveJob.catch(() => {}); setLive(j.live); if (done) toast(done); S.busy = false; return true; }
   catch (e) { S.busy = false; toast(e.message || '실패했어요'); return false; }
+}
+
+/* 이모지·댓글: 누르는 즉시 화면에 보이고, 저장은 뒤에서 차례대로 한다 */
+const WANT = new Map(), SAY = []; let CHAIN = Promise.resolve();
+const mineOf = w => (T(w.tab).find(r => r[w.key] === w.id && r.스태프id === meId()) || {}).이모지 || '';
+const putMine = (w, m) => { DB[w.tab] = T(w.tab).filter(r => !(r[w.key] === w.id && r.스태프id === meId())); if (m) DB[w.tab].push({ id: 'tmp' + w.id, [w.key]: w.id, 스태프id: meId(), 이모지: m }); };
+/** 서버 자료를 새로 받아도 아직 저장 중인 내 것은 화면에 남긴다 */
+function keepMine() { WANT.forEach(w => { w.real = mineOf(w); putMine(w, w.m); }); SAY.forEach(c => DB.보고서댓글.push(c)); }
+const calm = () => { if (!typing()) render(); };
+const line = f => (CHAIN = CHAIN.then(f, f));
+async function send(body, off) { const j = await api({ user: ME.이름, live: 1, ...body }); if (liveJob) await liveJob.catch(() => {}); if (off) off(); setLive(j.live); }
+function tapEmoji(tab, key, a, d) {
+  if (!API) return toast('체험 모드에서는 안 돼요');
+  const k = tab + d.id, w = WANT.get(k) || { tab, key, id: d.id, real: null };
+  if (w.real === null) w.real = mineOf(w);
+  w.m = mineOf(w) === d.m ? '' : d.m; putMine(w, w.m); render();
+  if (WANT.has(k)) return;   // 저장 중에 또 누르면 마지막에 누른 것으로 맞춘다
+  WANT.set(k, w);
+  line(async () => {
+    try { for (let i = 0; i < 6 && w.m !== w.real; i++) await send({ act: a, id: w.id, emoji: w.m || w.real }); WANT.delete(k); }
+    catch (e) { WANT.delete(k); putMine(w, w.real); toast('저장이 안 됐어요 · 다시 눌러 주세요'); calm(); }
+  });
 }
 
 /* 사진: 서버가 비밀번호를 확인하고 내려준다. 화면이 켜져 있는 동안만 기억한다 */
@@ -137,12 +159,16 @@ function repCard(r, head) {
     <div class="rep ${long && !open ? 'fold' : ''}">${RQ.filter(([q]) => r[q]).map(([q, l]) => `<div><span class="s" style="font-weight:900">${l}</span><p>${esc(r[q].trim())}</p></div>`).join('')}</div>
     ${long ? `<button class="b xsm" data-a="repFold" data-id="${r.id}">${open ? '접기' : '더 보기'}</button>` : ''}
     ${emojiRow('보고서반응', '보고서id', r.id, 'repReact')}
-    ${cs.map(c => `<div class="cmt"><span class="s"><b class="navy">${esc(c.이름)}</b> · ${esc(c.작성시각.slice(5))}</span><p>${esc(c.내용.trim())}</p></div>`).join('')}
+    ${cs.map(c => `<div class="cmt"${c.보내는중 ? ' style="opacity:.55"' : ''}><span class="s"><b class="navy">${esc(c.이름)}</b> · ${c.보내는중 ? '저장 중' : esc(c.작성시각.slice(5))}</span><p>${esc(c.내용.trim())}</p></div>`).join('')}
     <div class="row"><input class="in" data-m="${k}" value="${esc(S[k] || '')}" placeholder="댓글" maxlength="1000"><button class="b on" data-a="repComment" data-id="${r.id}" style="flex:none;padding:0 16px">남기기</button></div></div>`;
 }
 A.repFold = d => { S.open = { ...(S.open || {}), [d.id]: !(S.open || {})[d.id] }; render(); };
-A.repReact = async d => { if (await act({ act: 'react', id: d.id, emoji: d.m })) render(); };
-A.repComment = async d => { const k = 'c_' + d.id, t = (S[k] || '').trim(); if (!t) return toast('댓글을 적어 주세요'); if (await act({ act: 'comment', id: d.id, text: t }, '댓글을 남겼어요')) { S[k] = ''; render(); } };
+A.repReact = d => tapEmoji('보고서반응', '보고서id', 'react', d);
+A.repComment = async d => { const k = 'c_' + d.id, t = (S[k] || '').trim(); if (!t) return toast('댓글을 적어 주세요'); if (!API) return toast('체험 모드에서는 안 돼요');
+  const c = { id: newId(), 보고서id: d.id, 스태프id: meId(), 이름: ME.이름, 내용: t, 작성시각: nowStr(), 보내는중: 'Y' }, out = () => { const i = SAY.indexOf(c); if (i >= 0) SAY.splice(i, 1); };
+  SAY.push(c); DB.보고서댓글.push(c); S[k] = ''; render();
+  line(async () => { try { await send({ act: 'comment', id: d.id, text: t }, out); calm(); } catch (e) { out(); DB.보고서댓글 = DB.보고서댓글.filter(x => x !== c); if (!S[k]) S[k] = t; toast('댓글이 저장 안 됐어요 · 다시 눌러 주세요'); render(); } });
+};
 /** 열어 본 보고서는 새 글 표시를 지운다. 이번 화면에서는 어떤 것이 새 글이었는지 남겨 둔다 */
 function markSeen(rows) {
   const ids = rows.filter(unseen).map(r => r.id); if (!ids.length || !API) return;
@@ -190,4 +216,4 @@ R.works = r => {
 };
 R.works.after = same => { const g = S.g, d = S.d, rows = T('개인운동').filter(w => w.날짜 === d && w.파일id && !IMG.has(w.파일id) && (!g || (byId('선수', w.선수id) || {}).학년 === g)), k = d + g + rows.length; if (rows.length && S.imgFor !== k) { S.imgFor = k; loadImgs('work', rows).catch(imgFail); } if (!same) autoFresh(); };
 A.workNav = d => { const n = addDays(S.d, +d.n); if (n <= today()) { S.d = n; render(); } };
-A.workReact = async d => { if (await act({ act: 'workReact', id: d.id, emoji: d.m })) render(); };
+A.workReact = d => tapEmoji('개인운동반응', '운동id', 'workReact', d);
