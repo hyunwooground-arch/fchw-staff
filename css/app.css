@@ -248,11 +248,9 @@ textarea.in{height:120px;padding:10px 12px;resize:vertical}
 .shotbig{position:fixed;inset:0;z-index:80;background:#000;overflow:auto}.shotbig img{display:block;width:100%;max-width:900px;margin:0 auto}.shotbig.big img{width:220%;max-width:none}.shotbig button{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));height:44px;padding:0 16px;border-radius:22px;border:0;background:rgba(20,22,28,.85);color:#fff;font-weight:700}
 .rep{display:flex;flex-direction:column;gap:8px;position:relative}.rep p,.cmt p{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.rep.fold{max-height:190px;overflow:hidden}.rep.fold:after{content:'';position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,#fff)}
 .cmt{border-top:1px solid var(--line);padding-top:8px}
-.emo{display:flex;gap:6px}.emo button{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;gap:4px}.emo button b{font-size:12px}.emo button.on{border:2px solid var(--gold);background:var(--ambbg)}
 /* 불러오는 동안: 카드 자리만 은은하게 */
 .sk{gap:12px}.sk i{display:block;height:12px;border-radius:6px}.sk i:first-child{height:16px}
 .sk i,.skp{background:linear-gradient(100deg,#ebe9e4 40%,#f6f5f2 50%,#ebe9e4 60%) 0 0/300% 100%;animation:sk 1.4s linear infinite}
 .skp{width:100%;align-self:stretch;min-height:180px;display:block}
 @keyframes sk{from{background-position:100% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.sk i,.skp{animation:none}}
-.emo button{transition:transform .12s;touch-action:manipulation}.emo button:active{transform:scale(.9)}

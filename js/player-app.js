@@ -1,6 +1,5 @@
 'use strict';
 /* ───────── 선수 앱 관리: 계정 · 서류 사진 · 경기보고서 · 개인운동 ───────── */
-const EMOJI = ['👍', '🔥', '👏', '💪'];
 const RQ = [['목표', '오늘 목표로 했던 점'], ['잘한것_개인', '잘한 것 (개인)'], ['못한것_개인', '못한 것 (개인)'], ['잘한것_팀', '잘한 것 (팀)'], ['못한것_팀', '못한 것 (팀)']];
 const hasGrade = (list, g) => !list || list.split(',').includes(String(g));
 const meId = () => ME.id;
@@ -25,27 +24,13 @@ async function act(body, done) {
   catch (e) { S.busy = false; toast(e.message || '실패했어요'); return false; }
 }
 
-/* 이모지·댓글: 누르는 즉시 화면에 보이고, 저장은 뒤에서 차례대로 한다 */
-const WANT = new Map(), SAY = []; let CHAIN = Promise.resolve();
-const mineOf = w => (T(w.tab).find(r => r[w.key] === w.id && r.스태프id === meId()) || {}).이모지 || '';
-const putMine = (w, m) => { DB[w.tab] = T(w.tab).filter(r => !(r[w.key] === w.id && r.스태프id === meId())); if (m) DB[w.tab].push({ id: 'tmp' + w.id, [w.key]: w.id, 스태프id: meId(), 이모지: m }); };
-/** 서버 자료를 새로 받아도 아직 저장 중인 내 것은 화면에 남긴다 */
-function keepMine() { WANT.forEach(w => { w.real = mineOf(w); putMine(w, w.m); }); SAY.forEach(c => DB.보고서댓글.push(c)); }
+/* 댓글: 남기는 즉시 화면에 보이고, 저장은 뒤에서 차례대로 한다 */
+const SAY = []; let CHAIN = Promise.resolve();
+/** 서버 자료를 새로 받아도 아직 저장 중인 댓글은 화면에 남긴다 */
+function keepMine() { SAY.forEach(c => DB.보고서댓글.push(c)); }
 const calm = () => { if (!typing()) render(); };
 const line = f => (CHAIN = CHAIN.then(f, f));
 async function send(body, off) { const j = await api({ user: ME.이름, live: 1, ...body }); if (liveJob) await liveJob.catch(() => {}); if (off) off(); setLive(j.live); }
-function tapEmoji(tab, key, a, d) {
-  if (!API) return toast('체험 모드에서는 안 돼요');
-  const k = tab + d.id, w = WANT.get(k) || { tab, key, id: d.id, real: null };
-  if (w.real === null) w.real = mineOf(w);
-  w.m = mineOf(w) === d.m ? '' : d.m; putMine(w, w.m); render();
-  if (WANT.has(k)) return;   // 저장 중에 또 누르면 마지막에 누른 것으로 맞춘다
-  WANT.set(k, w);
-  line(async () => {
-    try { for (let i = 0; i < 6 && w.m !== w.real; i++) await send({ act: a, id: w.id, emoji: w.m || w.real }); WANT.delete(k); }
-    catch (e) { WANT.delete(k); putMine(w, w.real); toast('저장이 안 됐어요 · 다시 눌러 주세요'); calm(); }
-  });
-}
 
 /* 사진: 서버가 비밀번호를 확인하고 내려준다. 화면이 켜져 있는 동안만 기억한다 */
 const IMG = new Map();
@@ -151,19 +136,15 @@ const evHead = e => e ? `${mdw(e.날짜)} vs ${esc(e.상대 || '미정')}` : '�
 const filters = () => `<div class="tabs">${[['', '전체'], ['3', '3학년'], ['2', '2학년'], ['1', '1학년']].map(([v, l]) => btn(l, 'g', v, S.g, 'sm')).join('')}</div>`;
 const posFilter = () => `<div class="tabs">${[['', '전체'], ['GK', 'GK'], ['DF', 'DF'], ['MF', 'MF'], ['FW', 'FW']].map(([v, l]) => btn(l, 'pos', v, S.pos, 'xsm')).join('')}</div>`;
 const inFilter = p => p && (!S.g || p.학년 === S.g) && (!S.pos || p.포지션 === S.pos);
-/** 이모지 줄: 선생님마다 하나, 다시 누르면 취소 */
-const emojiRow = (tab, key, id, a) => { const rs = T(tab).filter(r => r[key] === id && r.이모지); return `<div class="emo">${EMOJI.map(m => { const who = rs.filter(r => r.이모지 === m), mine = who.some(r => r.스태프id === meId()); return `<button class="${mine ? 'on' : ''}" data-a="${a}" data-id="${id}" data-m="${m}" title="${esc(who.map(r => (byId('스태프', r.스태프id) || {}).이름 || '').join(', '))}" aria-pressed="${mine}">${m}${who.length ? `<b>${who.length}</b>` : ''}</button>`; }).join('')}</div>`; };
 function repCard(r, head) {
   const cs = T('보고서댓글').filter(c => c.보고서id === r.id), long = RQ.reduce((n, [k]) => n + (r[k] || '').length, 0) > 220 || RQ.some(([k]) => (r[k] || '').split('\n').length > 4), open = (S.open || {})[r.id], k = 'c_' + r.id;
   return `<div class="card"><div class="sb" style="align-items:center"><b style="font-size:15px">${head}</b>${(S.news || []).includes(r.id) ? NEW : `<span class="xs">${esc(r.작성시각.slice(5))}</span>`}</div>
     <div class="rep ${long && !open ? 'fold' : ''}">${RQ.filter(([q]) => r[q]).map(([q, l]) => `<div><span class="s" style="font-weight:900">${l}</span><p>${esc(r[q].trim())}</p></div>`).join('')}</div>
     ${long ? `<button class="b xsm" data-a="repFold" data-id="${r.id}">${open ? '접기' : '더 보기'}</button>` : ''}
-    ${emojiRow('보고서반응', '보고서id', r.id, 'repReact')}
     ${cs.map(c => `<div class="cmt"${c.보내는중 ? ' style="opacity:.55"' : ''}><span class="s"><b class="navy">${esc(c.이름)}</b> · ${c.보내는중 ? '저장 중' : esc(c.작성시각.slice(5))}</span><p>${esc(c.내용.trim())}</p></div>`).join('')}
     <div class="row"><input class="in" data-m="${k}" value="${esc(S[k] || '')}" placeholder="댓글" maxlength="1000"><button class="b on" data-a="repComment" data-id="${r.id}" style="flex:none;padding:0 16px">남기기</button></div></div>`;
 }
 A.repFold = d => { S.open = { ...(S.open || {}), [d.id]: !(S.open || {})[d.id] }; render(); };
-A.repReact = d => tapEmoji('보고서반응', '보고서id', 'react', d);
 A.repComment = async d => { const k = 'c_' + d.id, t = (S[k] || '').trim(); if (!t) return toast('댓글을 적어 주세요'); if (!API) return toast('체험 모드에서는 안 돼요');
   const c = { id: newId(), 보고서id: d.id, 스태프id: meId(), 이름: ME.이름, 내용: t, 작성시각: nowStr(), 보내는중: 'Y' }, out = () => { const i = SAY.indexOf(c); if (i >= 0) SAY.splice(i, 1); };
   SAY.push(c); DB.보고서댓글.push(c); S[k] = ''; render();
@@ -212,8 +193,8 @@ R.works = r => {
   const ps = players(S.g), ids = new Set(ps.map(p => p.id)), ws = T('개인운동').filter(w => w.날짜 === S.d && ids.has(w.선수id)).sort((a, b) => b.작성시각.localeCompare(a.작성시각)), did = new Set(ws.map(w => w.선수id)), miss = ps.filter(p => !did.has(p.id));
   return bar('개인운동', '#/', '홈') + `<div class="pg"><div class="card"><div class="sb" style="align-items:center"><button class="b xsm" data-a="workNav" data-n="-1" aria-label="전날" style="width:44px;height:40px;font-size:20px">‹</button><b style="font-size:16px">${mdw(S.d)}${S.d === today() ? ' · 오늘' : ''}</b><button class="b xsm" data-a="workNav" data-n="1" aria-label="다음 날" ${S.d >= today() ? 'disabled' : ''} style="width:44px;height:40px;font-size:20px">›</button></div></div>${filters()}
     <div class="card"><span>올림 <b class="grn">${did.size}명</b> · 안 올림 <b>${miss.length}명</b></span>${miss.length ? `<span class="s">${miss.map(p => esc(p.이름)).join(', ')}</span>` : ''}</div>
-    ${ws.map(w => { const p = byId('선수', w.선수id); return `<div class="card"><div class="sb"><b style="font-size:15px">${esc(p.배번)} ${esc(p.이름)} <span class="s">${p.학년}학년</span></b><span class="xs">${esc(w.작성시각.slice(11))}</span></div><span style="font-size:15px">${esc(w.내용.trim())}</span>${w.파일id ? imgBox(w.파일id) : ''}${emojiRow('개인운동반응', '운동id', w.id, 'workReact')}</div>`; }).join('') || '<div class="empty">올린 선수가 없어요</div>'}</div>`;
+    ${ws.map(w => { const p = byId('선수', w.선수id); return `<div class="card"><div class="sb"><b style="font-size:15px">${esc(p.배번)} ${esc(p.이름)} <span class="s">${p.학년}학년</span></b><span class="xs">${esc(w.작성시각.slice(11))}</span></div><span style="font-size:15px">${esc(w.내용.trim())}</span>${w.파일id ? imgBox(w.파일id) : ''}</div>`; }).join('') || '<div class="empty">올린 선수가 없어요</div>'}</div>`;
 };
 R.works.after = same => { const g = S.g, d = S.d, rows = T('개인운동').filter(w => w.날짜 === d && w.파일id && !IMG.has(w.파일id) && (!g || (byId('선수', w.선수id) || {}).학년 === g)), k = d + g + rows.length; if (rows.length && S.imgFor !== k) { S.imgFor = k; loadImgs('work', rows).catch(imgFail); } if (!same) autoFresh(); };
 A.workNav = d => { const n = addDays(S.d, +d.n); if (n <= today()) { S.d = n; render(); } };
-A.workReact = d => tapEmoji('개인운동반응', '운동id', 'workReact', d);
+
