@@ -105,7 +105,7 @@ async function api(body) {
   const pin = LS.get('fchw.pw', '');
   const r = body
     ? await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ pin, dev: LS.get('fchw.dev', ''), ...body }), redirect: 'follow' })
-    : await fetch(`${API}?pin=${encodeURIComponent(pin)}&dev=${encodeURIComponent(LS.get('fchw.dev', ''))}&t=${Date.now()}`, { redirect: 'follow' });
+    : await fetch(`${API}?pin=${encodeURIComponent(pin)}&dev=${encodeURIComponent(LS.get('fchw.dev', ''))}&lite=1&t=${Date.now()}`, { redirect: 'follow' });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || '서버 오류');
   if (j.dev) LS.set('fchw.dev', j.dev);   // 이 폰은 확인된 기기라는 표(다른 사람이 비밀번호를 여러 번 틀려도 안 막힘)
@@ -123,14 +123,24 @@ async function flush() {
   } catch (e) { console.warn('동기화 대기', e); }
   syncing = false; paintSync();
 }
+const rowsOf = l => l.map(r => { const o = {}; for (const k in r) o[k] = r[k] == null ? '' : String(r[k]); return o; });
+const typing = () => /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+/** 선수 앱 자료(서류·보고서·개인운동·계정)만 받는다 */
+let liveAt = 0, liveJob = null, liveErr = false;
+function setLive(l) { for (const t in l) DB[t] = rowsOf(l[t]); DB.설정 = DB.설정.filter(r => r.키 !== '팀비밀번호'); liveAt = Date.now(); persist(); }
+function loadLive() { return liveJob = liveJob || api({ act: 'live' }).then(j => { liveErr = false; setLive(j.live); }).catch(e => { liveErr = true; throw e; }).finally(() => { liveJob = null; }); }
 async function loadAll(pw) {
   if (API) {
     if (pw != null) LS.set('fchw.pw', pw);
+    // 선수 앱 자료는 따로 받아 먼저 보여 준다. 처음 로그인할 때는 비밀번호부터 확인한다.
+    const liveGo = () => loadLive().catch(() => {}).then(() => { if (!typing()) render(); });
+    const first = pw != null || !DB; if (!first) liveGo();
     const j = await api();
     // 시트에서 숫자로 내려온 값도 글자로 맞춰 둡니다(비교·검색이 글자 기준).
-    DB = {}; TABS.forEach(t => { DB[t] = (j.tables[t] || []).map(r => { const o = {}; for (const k in r) o[k] = r[k] == null ? '' : String(r[k]); return o; }); });
+    const old = DB || {}; DB = {}; TABS.forEach(t => { DB[t] = j.tables[t] ? rowsOf(j.tables[t]) : old[t] || []; });
     DB.설정 = DB.설정.filter(r => r.키 !== '팀비밀번호');   // 비밀번호는 기기에 캐시하지 않음
     DB.스태프.forEach(s => { s.푸시토큰 = ''; });             // 푸시 토큰도 기기에 남기지 않음(앱은 스태프 탭을 쓰지 않음)
+    if (first) liveGo();
   } else {
     DB = {};
     await Promise.all(TABS.map(async t => {

@@ -4,22 +4,24 @@ const EMOJI = ['👍', '🔥', '👏', '💪'];
 const RQ = [['목표', '오늘 목표로 했던 점'], ['잘한것_개인', '잘한 것 (개인)'], ['못한것_개인', '못한 것 (개인)'], ['잘한것_팀', '잘한 것 (팀)'], ['못한것_팀', '못한 것 (팀)']];
 const hasGrade = (list, g) => !list || list.split(',').includes(String(g));
 const meId = () => ME.id;
-let freshAt = 0, freshing = false;
+const waiting = () => API && !liveAt;   // 아직 서버에서 못 받음
+const loading = () => liveErr ? '<div class="pg"><div class="empty">못 불러왔어요 · 인터넷을 확인해 주세요</div><button class="b" data-a="liveRetry">다시 불러오기</button></div>'
+  : `<div class="pg" role="status" aria-label="불러오는 중">${'<div class="card sk"><i style="width:46%"></i><i></i><i style="width:72%"></i></div>'.repeat(4)}</div>`;
+A.liveRetry = () => { liveErr = false; render(); fresh().catch(() => render()); };
 
 /** 방금 저장한 것이 보내지는 중이면 끝날 때까지 기다린다 */
 async function sent() { await flush(); for (let i = 0; i < 60 && syncing; i++) await new Promise(r => setTimeout(r, 250)); if (OUT.length) await flush(); }
 /** 서버에서 새로 받아 다시 그린다. 글을 쓰는 중이면 화면은 그대로 둔다 */
 async function fresh() {
   await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요');
-  await loadAll(); freshAt = Date.now();
-  if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) render();
+  await loadLive(); if (!typing()) render();
 }
-const autoFresh = () => { if (!API || !ME || freshing || Date.now() - freshAt < 45000) return; freshing = true; fresh().catch(() => {}).finally(() => { freshing = false; }); };
+const autoFresh = () => { if (!API || !ME || liveJob || Date.now() - liveAt < 20000) return; fresh().catch(() => {}); };
 /** 선수 앱 관련 동작은 대기열을 거치지 않고 서버에서 바로 처리한다 */
 async function act(body, done) {
   if (!API) { toast('체험 모드에서는 안 돼요'); return false; }
   if (S.busy) return false; S.busy = true;
-  try { await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); await api({ user: ME.이름, ...body }); await loadAll(); freshAt = Date.now(); if (done) toast(done); S.busy = false; return true; }
+  try { await sent(); if (OUT.length) throw new Error('보내지 못한 변경이 있어요'); const j = await api({ user: ME.이름, live: 1, ...body }); if (liveJob) await liveJob.catch(() => {}); setLive(j.live); if (done) toast(done); S.busy = false; return true; }
   catch (e) { S.busy = false; toast(e.message || '실패했어요'); return false; }
 }
 
@@ -33,15 +35,16 @@ async function loadImgs(kind, rows) {
     paintImgs();
   }
 }
-const imgBox = (f, h = 300) => `<button class="shot" data-a="shotBig" data-f="${esc(f)}" style="min-height:${IMG.has(f) ? 0 : 120}px">${IMG.has(f) ? `<img src="${IMG.get(f)}" alt="올린 사진" style="max-height:${h}px">` : `<span class="s" data-wait="${esc(f)}" data-h="${h}">사진 불러오는 중…</span>`}</button>`;
+const imgBox = (f, h = 300) => `<button class="shot" data-a="shotBig" data-f="${esc(f)}" style="min-height:${IMG.has(f) ? 0 : 180}px">${IMG.has(f) ? `<img src="${IMG.get(f)}" alt="올린 사진" style="max-height:${h}px">` : `<span class="s skp" data-wait="${esc(f)}" data-h="${h}" role="status" aria-label="사진 불러오는 중"></span>`}</button>`;
 const paintImgs = () => document.querySelectorAll('[data-wait]').forEach(e => { const f = e.dataset.wait; if (IMG.has(f)) { const b = e.parentElement; b.style.minHeight = 0; b.innerHTML = `<img src="${IMG.get(f)}" alt="올린 사진" style="max-height:${e.dataset.h}px">`; } });
-const imgFail = e => { document.querySelectorAll('[data-wait]').forEach(x => { x.textContent = '사진을 못 불러왔어요'; }); toast(e.message); };
+const imgFail = e => { document.querySelectorAll('[data-wait]').forEach(x => { x.classList.remove('skp'); x.textContent = '사진을 못 불러왔어요'; }); toast(e.message); };
 A.shotBig = d => { if (!IMG.has(d.f)) return; const o = document.createElement('div'); o.className = 'shotbig'; o.innerHTML = `<button>닫기 ✕</button><img src="${IMG.get(d.f)}" alt="올린 사진">`; o.onclick = e => { if (e.target.tagName === 'IMG') o.classList.toggle('big'); else o.remove(); }; document.body.appendChild(o); };
 window.addEventListener('hashchange', () => document.querySelectorAll('.shotbig').forEach(x => x.remove()));
 
 /* ── 선수 계정 ── */
 const accOf = pid => T('선수계정').find(a => a.선수id === pid) || {};
 R.accounts = () => {
+  if (waiting()) return bar('선수 계정', '#/players', '선수단') + loading();
   init({ g: '', tc: null });
   const ps = players(S.g), on = ps.filter(p => accOf(p.id).가입 === 'Y').length, code = setting('팀코드', '');
   return bar('선수 계정', '#/players', '선수단') + `<div class="pg">
@@ -147,6 +150,7 @@ function markSeen(rows) {
   api({ user: ME.이름, act: 'seen', ids }).catch(() => {}); render();
 }
 R.reports = r => {
+  if (waiting()) return bar('경기보고서', '#/', '홈') + loading();
   init({ v: r.q.v || 'g', g: '', pos: '' });
   const es = repEvents(), byP = players(S.g).filter(inFilter).map(p => ({ p, rs: T('경기보고서').filter(x => x.선수id === p.id) }));
   return bar('경기보고서', '#/', '홈') + `<div class="pg"><div class="tabs">${btn('경기별', 'v', 'g', S.v, 'sm')}${btn('선수별', 'v', 'p', S.v, 'sm')}</div>
@@ -156,6 +160,7 @@ R.reports = r => {
 };
 R.reports.after = same => { if (!same) autoFresh(); };
 R.report = r => {
+  if (waiting()) return bar('경기보고서', '#/reports', '목록') + loading();
   const e = byId('일정', r.a[0]); if (!e) return bar('경기보고서', '#/reports', '목록') + '<div class="empty">지워진 경기예요</div>';
   init({ v: 'c', g: '', pos: '' });
   const wrote = new Set(repOf(e.id).map(x => x.선수id)), miss = repTargets(e).filter(p => !wrote.has(p.id) && inFilter(p));
@@ -167,6 +172,7 @@ R.report = r => {
 };
 R.report.after = r_ => { markSeen(repOf(parse().a[0])); if (!r_) autoFresh(); };
 R['report-player'] = r => {
+  if (waiting()) return bar('경기보고서', '#/reports?v=p', '목록') + loading();
   const p = byId('선수', r.a[0]); if (!p) return bar('경기보고서', '#/reports?v=p', '목록') + '<div class="empty">없는 선수예요</div>';
   init({}); const d = x => (byId('일정', x.일정id) || {}).날짜 || '', rs = T('경기보고서').filter(x => x.선수id === p.id).sort((a, b) => d(b).localeCompare(d(a)));
   return bar(p.이름, '#/reports?v=p', '목록') + `<div class="pg"><span class="s">${p.학년}학년 · ${esc(p.배번)}번 · ${esc(p.포지션)} · 보고서 ${rs.length}개</span>${rs.map(x => repCard(x, evHead(byId('일정', x.일정id)))).join('') || '<div class="empty">아직 쓴 보고서가 없어요</div>'}</div>`;
@@ -175,6 +181,7 @@ R['report-player'].after = same => { markSeen(T('경기보고서').filter(x => x
 
 /* ── 개인운동 ── */
 R.works = r => {
+  if (waiting()) return bar('개인운동', '#/', '홈') + loading();
   init({ d: r.q.d || today(), g: '' });
   const ps = players(S.g), ids = new Set(ps.map(p => p.id)), ws = T('개인운동').filter(w => w.날짜 === S.d && ids.has(w.선수id)).sort((a, b) => b.작성시각.localeCompare(a.작성시각)), did = new Set(ws.map(w => w.선수id)), miss = ps.filter(p => !did.has(p.id));
   return bar('개인운동', '#/', '홈') + `<div class="pg"><div class="card"><div class="sb" style="align-items:center"><button class="b xsm" data-a="workNav" data-n="-1" aria-label="전날" style="width:44px;height:40px;font-size:20px">‹</button><b style="font-size:16px">${mdw(S.d)}${S.d === today() ? ' · 오늘' : ''}</b><button class="b xsm" data-a="workNav" data-n="1" aria-label="다음 날" ${S.d >= today() ? 'disabled' : ''} style="width:44px;height:40px;font-size:20px">›</button></div></div>${filters()}

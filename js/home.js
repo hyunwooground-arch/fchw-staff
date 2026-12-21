@@ -133,7 +133,7 @@ R.home = () => {
   const tiles = [['pitch', '경기장', '#1f8a4c', '#/cal', '', nUp ? `2주 안 ${nUp}경기` : '월간 일정'], ['team', '선수단', '#2f6fde', '#/players', inj, inj ? `부상·질병 ${inj}명` : `${players().length}명`],
     ['doc', '서류', '#c77a12', '#/docs', nDoc, nDoc ? `준비 중 ${nDoc}개` : '대회 서류'], ['won', '회비', '#0e8f9c', '#/fees', nFee, nFee ? `${+m.slice(5)}월 미납 ${nFee}명` : `${+m.slice(5)}월 완납`],
     ['goal', '풋살장', '#7a45c9', '#/futsal', '', `월세 목표 ${f.pct}%`], ['play', '영상실', '#d1445a', '#/videos', '', `영상 ${T('영상').length}개`],
-    ['pen', '경기보고서', '#3f5bd9', '#/reports', newReports().length || '', newReports().length ? `새 글 ${newReports().length}개` : '선수 보고서'], ['run', '개인운동', '#2b8a6e', '#/works', '', `오늘 ${new Set(T('개인운동').filter(w => w.날짜 === td).map(w => w.선수id)).size}명`]];
+    ['pen', '경기보고서', '#3f5bd9', '#/reports', newReports().length || '', newReports().length ? `새 글 ${newReports().length}개` : '선수 보고서'], ['run', '개인운동', '#2b8a6e', '#/works', '', waiting() ? '선수 운동' : `오늘 ${new Set(T('개인운동').filter(w => w.날짜 === td).map(w => w.선수id)).size}명`]];
   return `<div class="home">
     <div class="htop"><div><small>${+td.slice(5, 7)}월 ${+td.slice(8)}일 ${DOW[dow(td)]}요일</small><b>안녕하세요, ${esc(ME.이름)} 선생님</b></div><a class="hem" href="#/more" aria-label="메뉴"><img src="icon-192.png" alt=""></a></div>
     <div class="hdays">${days.map((d, i) => { const st = stageOf(d); return `<button class="${i === S.hd ? 'on' : ''} ${dow(d) === 0 ? 'sun' : ''} ${st.type === 'off' ? 'off' : ''}" data-a="homeDay" data-i="${i}">${i ? DOW[dow(d)] : '오늘'}<b>${+d.slice(8)}</b>${st.type !== 'off' ? `<u class="${st.type}"></u>` : ''}</button>`; }).join('')}</div>
